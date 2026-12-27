@@ -45,7 +45,7 @@
       </div>
       <h3>Sähkölaitteiston rakentaja</h3>
       <div class="grid">
-        <label class="field"><span>Rakentajan nimi</span><input id="rakentajan_nimi" name="rakentajan_nimi" type="text" ></label>
+        <label class="field"><span>Rakentajan nimi</span><input id="rakentajan_nimi" name="rakentajan_nimi" type="text" data-prefill="company"></label>
         <label class="field"><span>Osoite ja postitoimipaikka</span><input id="rakentajan_osoite" name="rakentajan_osoite" type="text" ></label>
         <label class="field"><span>Sähkötöiden johtaja</span><input id="sahkotoiden_johtaja" name="sahkotoiden_johtaja" type="text" ></label>
         <label class="field"><span>Puhelinnumero</span><input id="puhelinnumero" name="puhelinnumero" type="tel" ></label>
@@ -271,9 +271,9 @@
     <section class="card" data-section="12. Tarkastuksen tekijä(t)">
       <h2>12. Tarkastuksen tekijä(t)</h2>
       <div class="grid two">
-        <label class="field"><span>Päiväys</span><input id="tekija1_pvm" name="tekija1_pvm" type="text" ></label>
-        <label class="field"><span>Päiväys</span><input id="tekija2_pvm" name="tekija2_pvm" type="text" ></label>
-        <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tekija1_nimi" name="tekija1_nimi" type="text" ></label>
+        <label class="field"><span>Päiväys</span><input id="tekija1_pvm" name="tekija1_pvm" type="text" data-prefill="date"></label>
+        <label class="field"><span>Päiväys</span><input id="tekija2_pvm" name="tekija2_pvm" type="text" data-prefill="date"></label>
+        <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tekija1_nimi" name="tekija1_nimi" type="text" data-prefill="company"></label>
         <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tekija2_nimi" name="tekija2_nimi" type="text" ></label>
       </div>
       <label class="field"><span>Mittauksissa käytetyt mittalaitteet</span><textarea id="mittalaitteet" name="mittalaitteet" rows="3" ></textarea></label>
@@ -302,7 +302,7 @@
       <label class="field"><span>Luettelo piirrustuksista ja dokumenteista:</span><textarea id="luovutus_luettelo" name="luovutus_luettelo" rows="3" ></textarea></label>
       <label class="field"><span>Lisätietoja:</span><textarea id="luovutus_lisatietoja" name="luovutus_lisatietoja" rows="3" ></textarea></label>
       <div class="grid two">
-        <label class="field"><span>Päiväys</span><input id="luovutus_pvm" name="luovutus_pvm" type="text" ></label>
+        <label class="field"><span>Päiväys</span><input id="luovutus_pvm" name="luovutus_pvm" type="text" data-prefill="date"></label>
         <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="luovutus_nimi" name="luovutus_nimi" type="text" ></label>
       </div>
     </section>
@@ -312,7 +312,7 @@
       <p>Olen vastaanottanut kohdassa 12, Luovutusmerkintä, ilmoitetut suoritukset.</p>
       <p>Pöytäkirja säilytettävä ja tarvittaessa esitettävä koko sähkölaitteiston käyttöiän ajan.</p>
       <div class="grid two">
-        <label class="field"><span>Päiväys</span><input id="tilaaja_pvm" name="tilaaja_pvm" type="text" ></label>
+        <label class="field"><span>Päiväys</span><input id="tilaaja_pvm" name="tilaaja_pvm" type="text" data-prefill="date"></label>
         <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tilaaja_nimi" name="tilaaja_nimi" type="text" ></label>
       </div>
     </section>
@@ -329,6 +329,12 @@
     <section class="card" data-section="Havaitut puutteet">
       <h2>Havaitut puutteet</h2>
       <label class="field"><span>Havaitut puutteet</span><textarea id="havaitut_puutteet" name="havaitut_puutteet" rows="3" ></textarea></label>
+    </section>
+
+    <section class="card" data-section="Allekirjoitus">
+      <h2>Allekirjoitus</h2>
+      <canvas id="signature-pad" width="640" height="220" aria-label="Allekirjoitus"></canvas>
+      <button type="button" id="signature-clear">Tyhjennä allekirjoitus</button>
     </section>
   </form>
 

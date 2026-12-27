@@ -5,6 +5,83 @@
   const imageInput = document.getElementById("image-input");
   const imageList = document.getElementById("image-list");
   const images = [];
+  const signaturePad = document.getElementById("signature-pad");
+  const signatureClear = document.getElementById("signature-clear");
+  const signatureCtx = signaturePad.getContext("2d");
+  let signatureDrawn = false;
+  let signatureDrawing = false;
+
+  function helsinkiDate() {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Helsinki",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).formatToParts(new Date());
+    const value = (type) => parts.find((part) => part.type === type).value;
+    return `${value("day")}.${value("month")}.${value("year")}`;
+  }
+
+  function prefillKnownFields() {
+    const today = helsinkiDate();
+    form.querySelectorAll("[data-prefill='date']").forEach((input) => {
+      if (!input.value) input.value = today;
+    });
+    form.querySelectorAll("[data-prefill='company']").forEach((input) => {
+      if (!input.value) input.value = "Top Service Sähköpalvelu";
+    });
+  }
+
+  function resizeSignaturePad() {
+    const ratio = window.devicePixelRatio || 1;
+    const width = signaturePad.clientWidth || 640;
+    const height = signaturePad.clientHeight || 180;
+    const previous = signatureDrawn ? signaturePad.toDataURL("image/png") : "";
+    signaturePad.width = Math.round(width * ratio);
+    signaturePad.height = Math.round(height * ratio);
+    signatureCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    signatureCtx.lineWidth = 2;
+    signatureCtx.lineCap = "round";
+    signatureCtx.lineJoin = "round";
+    signatureCtx.strokeStyle = "#1b2430";
+    if (previous) {
+      const image = new Image();
+      image.onload = () => signatureCtx.drawImage(image, 0, 0, width, height);
+      image.src = previous;
+    }
+  }
+
+  function signaturePoint(event) {
+    const rect = signaturePad.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  signaturePad.addEventListener("pointerdown", (event) => {
+    signaturePad.setPointerCapture(event.pointerId);
+    signatureDrawing = true;
+    const point = signaturePoint(event);
+    signatureCtx.beginPath();
+    signatureCtx.moveTo(point.x, point.y);
+  });
+  signaturePad.addEventListener("pointermove", (event) => {
+    if (!signatureDrawing) return;
+    const point = signaturePoint(event);
+    signatureCtx.lineTo(point.x, point.y);
+    signatureCtx.stroke();
+    signatureDrawn = true;
+  });
+  function endSignature() {
+    signatureDrawing = false;
+  }
+  signaturePad.addEventListener("pointerup", endSignature);
+  signaturePad.addEventListener("pointercancel", endSignature);
+  signatureClear.addEventListener("click", () => {
+    signatureCtx.clearRect(0, 0, signaturePad.width, signaturePad.height);
+    signatureDrawn = false;
+  });
+  window.addEventListener("resize", resizeSignaturePad);
+  resizeSignaturePad();
+  prefillKnownFields();
 
   function setStatus(message, isError) {
     statusEl.hidden = !message;
@@ -370,7 +447,7 @@
 
     sections.forEach((section) => {
       const title = section.getAttribute("data-section");
-      if (title === "Kuvat" || title === "Havaitut puutteet") return;
+      if (title === "Kuvat" || title === "Havaitut puutteet" || title === "Allekirjoitus") return;
       drawBoxedSection(title, sectionBlocks(section));
     });
 
@@ -397,6 +474,22 @@
     }
 
     if (closing) drawBoxedSection("Havaitut puutteet", sectionBlocks(closing));
+
+    if (signatureDrawn) {
+      const png = await pdf.embedPng(await pngBytesFromSrc(signaturePad.toDataURL("image/png")));
+      const maxImgWidth = innerWidth;
+      const maxImgHeight = 140;
+      let width = png.width;
+      let height = png.height;
+      const scale = Math.min(maxImgWidth / width, maxImgHeight / height, 1);
+      drawBoxedSection("Allekirjoitus", [{
+        type: "image",
+        png,
+        width: width * scale,
+        height: height * scale,
+        caption: "",
+      }]);
+    }
 
     const number = (form.elements.poytakirjan_nro.value || "").trim();
     const filename = number
