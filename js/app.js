@@ -369,15 +369,48 @@
     if (cover) {
       const coverPage = pdf.addPage(pageSize);
       const coverPng = await pdf.embedPng(await pngBytesFromSrc(cover.dataUrl));
-      const coverMargin = 28;
+      const coverMargin = 36;
+      const coverLogoWidth = 220;
+      const coverLogoHeight = coverLogoWidth * (logo.height / logo.width);
+      let coverY = pageSize[1] - coverMargin;
+      coverPage.drawImage(logo, {
+        x: coverMargin,
+        y: coverY - coverLogoHeight,
+        width: coverLogoWidth,
+        height: coverLogoHeight,
+      });
+      coverY -= coverLogoHeight + 14;
+      const companyName = "Top Service Sähköpalvelu";
+      coverPage.drawText(companyName, {
+        x: coverMargin,
+        y: coverY - 16,
+        size: 16,
+        font: bold,
+        color: rgb(0.08, 0.28, 0.32),
+      });
+      coverY -= 28;
+      const siteName = (form.elements.kohteen_nimi.value || "").trim();
+      if (siteName) {
+        wrapText(siteName, regular, 13, pageSize[0] - coverMargin * 2).forEach((line) => {
+          coverPage.drawText(line, {
+            x: coverMargin,
+            y: coverY - 13,
+            size: 13,
+            font: regular,
+            color: rgb(0.1, 0.14, 0.18),
+          });
+          coverY -= 18;
+        });
+        coverY -= 8;
+      }
       const maxCoverWidth = pageSize[0] - coverMargin * 2;
-      const maxCoverHeight = pageSize[1] - coverMargin * 2;
+      const maxCoverHeight = coverY - coverMargin;
       const coverScale = Math.min(maxCoverWidth / coverPng.width, maxCoverHeight / coverPng.height);
       const coverWidth = coverPng.width * coverScale;
       const coverHeight = coverPng.height * coverScale;
       coverPage.drawImage(coverPng, {
         x: (pageSize[0] - coverWidth) / 2,
-        y: (pageSize[1] - coverHeight) / 2,
+        y: coverMargin + Math.max(0, (maxCoverHeight - coverHeight) / 2),
         width: coverWidth,
         height: coverHeight,
       });
