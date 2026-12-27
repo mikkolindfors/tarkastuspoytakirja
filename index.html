@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Käyttöönottotarkastuspöytäkirja</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <img class="logo" src="assets/topservice-sahkopalvelu-logo.webp" alt="Top Service Sähköpalvelu" width="280" height="74">
+    <div class="topbar-text">
+      <p class="kicker">ST 51.21.05</p>
+      <h1>Käyttöönottotarkastuspöytäkirja</h1>
+    </div>
+    <button type="button" id="pdf-button">Luo PDF</button>
+  </header>
+  <p id="pdf-status" class="status" role="status" hidden></p>
+
+  <form id="protocol" autocomplete="off">
+    <section class="card" data-section="Lisätietoja">
+      <h2>Lisätietoja</h2>
+      <label class="field"><span>Lisätietoja</span><textarea id="lisatietoja_alku" name="lisatietoja_alku" rows="3" ></textarea></label>
+    </section>
+
+    <section class="card" data-section="Pöytäkirja">
+      <h2>Pöytäkirja</h2>
+      <label class="field"><span>Pöytäkirjan nro</span><input id="poytakirjan_nro" name="poytakirjan_nro" type="text" ></label>
+      <div class="checks">
+        <label class="check"><input type="checkbox" name="tyyppi_osatarkastus" value="kyllä"><span>Käyttöönottotarkastuksen osatarkastus</span></label>
+        <label class="check"><input type="checkbox" name="tyyppi_muutto" value="kyllä"><span>Muuttotarkastus</span></label>
+        <label class="check"><input type="checkbox" name="tyyppi_kayttoonotto" value="kyllä"><span>Käyttöönottotarkastus</span></label>
+        <label class="check"><input type="checkbox" name="tyyppi_muu" value="kyllä"><span>Muu</span></label>
+      </div>
+      <label class="field"><span>Mikä?</span><input id="tyyppi_mika" name="tyyppi_mika" type="text" ></label>
+    </section>
+
+    <section class="card" data-section="Perustiedot">
+      <h2>Perustiedot</h2>
+      <h3>Kohteen tiedot</h3>
+      <div class="grid">
+        <label class="field"><span>Työnumero</span><input id="tyonumero" name="tyonumero" type="text" ></label>
+        <label class="field"><span>Kohteen nimi ja yksilöinti</span><input id="kohteen_nimi" name="kohteen_nimi" type="text" ></label>
+        <label class="field"><span>Osoite ja postitoimipaikka</span><input id="kohteen_osoite" name="kohteen_osoite" type="text" ></label>
+      </div>
+      <h3>Sähkölaitteiston rakentaja</h3>
+      <div class="grid">
+        <label class="field"><span>Rakentajan nimi</span><input id="rakentajan_nimi" name="rakentajan_nimi" type="text" ></label>
+        <label class="field"><span>Osoite ja postitoimipaikka</span><input id="rakentajan_osoite" name="rakentajan_osoite" type="text" ></label>
+        <label class="field"><span>Sähkötöiden johtaja</span><input id="sahkotoiden_johtaja" name="sahkotoiden_johtaja" type="text" ></label>
+        <label class="field"><span>Puhelinnumero</span><input id="puhelinnumero" name="puhelinnumero" type="tel" ></label>
+        <label class="field"><span>Sähköpostiosoite</span><input id="sahkoposti" name="sahkoposti" type="email" ></label>
+      </div>
+    </section>
+
+    <section class="card" data-section="1. Aistinvarainen tarkastus">
+      <h2>1. Aistinvarainen tarkastus</h2>
+      <div class="checks"><label class="check"><input type="checkbox" name="aisti_koko" value="kyllä"><span>Koko kohde</span></label><label class="check"><input type="checkbox" name="aisti_keskus" value="kyllä"><span>Vain kyseinen keskusalue</span></label></div>
+      <div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">a)</span> Sähköiskulta suojaus</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_a_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_a_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_a_huom" name="aisti_a_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">b)</span> Palosuojaus</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_b_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_b_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_b_huom" name="aisti_b_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">c)</span> Johtimien valinta</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_c_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_c_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_c_huom" name="aisti_c_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">d)</span> Suoja-, käyttö- ja valvontalaitteet</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_d_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_d_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_d_huom" name="aisti_d_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">e)</span> Erotus- ja kytkentälaitteet</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_e_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_e_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_e_huom" name="aisti_e_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">f)</span> Sähkölaitteiden suojausmenetelmät</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_f_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_f_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_f_huom" name="aisti_f_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">g)</span> Nolla- ja suojajohtimien tunnukset</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_g_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_g_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_g_huom" name="aisti_g_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">h)</span> Yksivaiheiset kytkinlaitteet</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_h_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_h_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_h_huom" name="aisti_h_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">i)</span> Dokumentit, varoituskilvet yms.</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_i_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_i_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_i_huom" name="aisti_i_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">j)</span> Tunnistettavuus</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_j_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_j_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_j_huom" name="aisti_j_huom" type="text" ></label>
+    </div>
+<div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">k)</span> Johtimien liitosten sopivuus</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_k_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_k_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_k_huom" name="aisti_k_huom" type="text" ></label>
+    </div>
+    </section>
+
+    <section class="card" data-section="1. Aistinvarainen tarkastus, jatkuu">
+      <h2>1. Aistinvarainen tarkastus (jatkuu)</h2>
+      <div class="item">
+        <div class="item-head">
+          <p class="item-title"><span class="letter">l)</span> Suojajohtimien olemassa olo</p>
+          <div class="checks"><label class="check"><input type="checkbox" name="aisti_l_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_l_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+        </div>
+        <h3>Maadoituselektrodin rakenne:</h3>
+        <div class="checks"><label class="check"><input type="checkbox" name="maadoitus_perustus" value="kyllä"><span>Perustusmaadoitus</span></label></div>
+        <label class="field"><span>Muu, mikä?</span><input id="maadoitus_muu" name="maadoitus_muu" type="text" ></label>
+        <label class="field"><span>Perustelut</span><textarea id="maadoitus_perustelut" name="maadoitus_perustelut" rows="3" ></textarea></label>
+      </div>
+      <div class="item">
+      <div class="item-head">
+        <p class="item-title"><span class="letter">m)</span> Sähkölaitteiston vaatima tila</p>
+        <div class="checks"><label class="check"><input type="checkbox" name="aisti_m_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_m_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+      </div>
+      <label class="field"><span>Huom!</span><input id="aisti_m_huom" name="aisti_m_huom" type="text" ></label>
+    </div>
+      <div class="item">
+        <div class="item-head">
+          <p class="item-title"><span class="letter">n)</span> Erikoistilat</p>
+          <div class="checks"><label class="check"><input type="checkbox" name="aisti_n_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_n_ei" value="kyllä"><span>Ei sisälly</span></label></div>
+        </div>
+        <h3>Kohdetta koskevat erikoistilat:</h3>
+        <div class="grid">
+          <label class="field"><span>Lääkintatila</span><input id="erikois_laakinta" name="erikois_laakinta" type="text" ></label>
+          <label class="field"><span>Liite</span><input id="erikois_laakinta_liite" name="erikois_laakinta_liite" type="text" ></label>
+          <label class="field"><span>Räjähdysvaarallinen tila</span><input id="erikois_rajahdys" name="erikois_rajahdys" type="text" ></label>
+          <label class="field"><span>Liite</span><input id="erikois_rajahdys_liite" name="erikois_rajahdys_liite" type="text" ></label>
+          <label class="field"><span></span><input id="erikois_muu" name="erikois_muu" type="text" aria-label="Muu erikoistila"></label>
+          <label class="field"><span>Liite</span><input id="erikois_muu_liite" name="erikois_muu_liite" type="text" ></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" data-section="Keskuksen nimi ja tunnus">
+      <h2>Keskuksen nimi ja tunnus</h2>
+      <label class="field"><span>Keskuksen nimi ja tunnus</span><textarea id="keskus_nimi" name="keskus_nimi" rows="3" ></textarea></label>
+    </section>
+
+    <section class="card" data-section="2. Suojajohtimien jatkuvuus">
+      <h2>2. Suojajohtimien jatkuvuus (PE-, PEN-, maadoitus-, pää- ja lisäpotentiaalintasausjohtimet)</h2>
+      <div class="checks"><label class="check"><input type="checkbox" name="jatkuvuus_todettu" value="kyllä"><span>Todettu kaikista laitteista ja pistorasioista</span></label></div>
+      <div class="grid">
+        <label class="field"><span>Suurin resistanssi</span><input id="jatkuvuus_resistanssi" name="jatkuvuus_resistanssi" type="text" ></label>
+        <label class="field"><span>Ω, ryhmässä</span><input id="jatkuvuus_ryhma" name="jatkuvuus_ryhma" type="text" ></label>
+      </div>
+      <div class="checks"><label class="check"><input type="checkbox" name="jatkuvuus_vaatimukset" value="kyllä"><span>Jatkuvuus todettu vaatimusten mukaiseksi</span></label></div>
+      <label class="field"><span>Liitteet</span><textarea id="jatkuvuus_liitteet" name="jatkuvuus_liitteet" rows="3" ></textarea></label>
+    </section>
+
+    <section class="card" data-section="3. Eristysresistanssi">
+      <h2>3. Eristysresistanssi</h2>
+      <div class="tables">
+        <div class="table-wrap"><table><tr><th>Kohde</th><th>Ryhmä nro</th><th>R<sub>e</sub>/MΩ</th><th>Huom</th></tr><tr><td><input name="eristys_a_1_kohde" type="text" aria-label="Taulukko vasen, rivi 1, Kohde"></td><td><input name="eristys_a_1_ryhma" type="text" aria-label="Taulukko vasen, rivi 1, Ryhmä nro"></td><td><input name="eristys_a_1_re" type="text" aria-label="Taulukko vasen, rivi 1, Re/MΩ"></td><td><input name="eristys_a_1_huom" type="text" aria-label="Taulukko vasen, rivi 1, Huom"></td></tr><tr><td><input name="eristys_a_2_kohde" type="text" aria-label="Taulukko vasen, rivi 2, Kohde"></td><td><input name="eristys_a_2_ryhma" type="text" aria-label="Taulukko vasen, rivi 2, Ryhmä nro"></td><td><input name="eristys_a_2_re" type="text" aria-label="Taulukko vasen, rivi 2, Re/MΩ"></td><td><input name="eristys_a_2_huom" type="text" aria-label="Taulukko vasen, rivi 2, Huom"></td></tr><tr><td><input name="eristys_a_3_kohde" type="text" aria-label="Taulukko vasen, rivi 3, Kohde"></td><td><input name="eristys_a_3_ryhma" type="text" aria-label="Taulukko vasen, rivi 3, Ryhmä nro"></td><td><input name="eristys_a_3_re" type="text" aria-label="Taulukko vasen, rivi 3, Re/MΩ"></td><td><input name="eristys_a_3_huom" type="text" aria-label="Taulukko vasen, rivi 3, Huom"></td></tr><tr><td><input name="eristys_a_4_kohde" type="text" aria-label="Taulukko vasen, rivi 4, Kohde"></td><td><input name="eristys_a_4_ryhma" type="text" aria-label="Taulukko vasen, rivi 4, Ryhmä nro"></td><td><input name="eristys_a_4_re" type="text" aria-label="Taulukko vasen, rivi 4, Re/MΩ"></td><td><input name="eristys_a_4_huom" type="text" aria-label="Taulukko vasen, rivi 4, Huom"></td></tr><tr><td><input name="eristys_a_5_kohde" type="text" aria-label="Taulukko vasen, rivi 5, Kohde"></td><td><input name="eristys_a_5_ryhma" type="text" aria-label="Taulukko vasen, rivi 5, Ryhmä nro"></td><td><input name="eristys_a_5_re" type="text" aria-label="Taulukko vasen, rivi 5, Re/MΩ"></td><td><input name="eristys_a_5_huom" type="text" aria-label="Taulukko vasen, rivi 5, Huom"></td></tr><tr><td><input name="eristys_a_6_kohde" type="text" aria-label="Taulukko vasen, rivi 6, Kohde"></td><td><input name="eristys_a_6_ryhma" type="text" aria-label="Taulukko vasen, rivi 6, Ryhmä nro"></td><td><input name="eristys_a_6_re" type="text" aria-label="Taulukko vasen, rivi 6, Re/MΩ"></td><td><input name="eristys_a_6_huom" type="text" aria-label="Taulukko vasen, rivi 6, Huom"></td></tr><tr><td><input name="eristys_a_7_kohde" type="text" aria-label="Taulukko vasen, rivi 7, Kohde"></td><td><input name="eristys_a_7_ryhma" type="text" aria-label="Taulukko vasen, rivi 7, Ryhmä nro"></td><td><input name="eristys_a_7_re" type="text" aria-label="Taulukko vasen, rivi 7, Re/MΩ"></td><td><input name="eristys_a_7_huom" type="text" aria-label="Taulukko vasen, rivi 7, Huom"></td></tr><tr><td><input name="eristys_a_8_kohde" type="text" aria-label="Taulukko vasen, rivi 8, Kohde"></td><td><input name="eristys_a_8_ryhma" type="text" aria-label="Taulukko vasen, rivi 8, Ryhmä nro"></td><td><input name="eristys_a_8_re" type="text" aria-label="Taulukko vasen, rivi 8, Re/MΩ"></td><td><input name="eristys_a_8_huom" type="text" aria-label="Taulukko vasen, rivi 8, Huom"></td></tr><tr><td><input name="eristys_a_9_kohde" type="text" aria-label="Taulukko vasen, rivi 9, Kohde"></td><td><input name="eristys_a_9_ryhma" type="text" aria-label="Taulukko vasen, rivi 9, Ryhmä nro"></td><td><input name="eristys_a_9_re" type="text" aria-label="Taulukko vasen, rivi 9, Re/MΩ"></td><td><input name="eristys_a_9_huom" type="text" aria-label="Taulukko vasen, rivi 9, Huom"></td></tr><tr><td><input name="eristys_a_10_kohde" type="text" aria-label="Taulukko vasen, rivi 10, Kohde"></td><td><input name="eristys_a_10_ryhma" type="text" aria-label="Taulukko vasen, rivi 10, Ryhmä nro"></td><td><input name="eristys_a_10_re" type="text" aria-label="Taulukko vasen, rivi 10, Re/MΩ"></td><td><input name="eristys_a_10_huom" type="text" aria-label="Taulukko vasen, rivi 10, Huom"></td></tr></table></div>
+        <div class="table-wrap"><table><tr><th>Kohde</th><th>Ryhmä nro</th><th>R<sub>e</sub>/MΩ</th><th>Huom</th></tr><tr><td><input name="eristys_b_1_kohde" type="text" aria-label="Taulukko oikea, rivi 1, Kohde"></td><td><input name="eristys_b_1_ryhma" type="text" aria-label="Taulukko oikea, rivi 1, Ryhmä nro"></td><td><input name="eristys_b_1_re" type="text" aria-label="Taulukko oikea, rivi 1, Re/MΩ"></td><td><input name="eristys_b_1_huom" type="text" aria-label="Taulukko oikea, rivi 1, Huom"></td></tr><tr><td><input name="eristys_b_2_kohde" type="text" aria-label="Taulukko oikea, rivi 2, Kohde"></td><td><input name="eristys_b_2_ryhma" type="text" aria-label="Taulukko oikea, rivi 2, Ryhmä nro"></td><td><input name="eristys_b_2_re" type="text" aria-label="Taulukko oikea, rivi 2, Re/MΩ"></td><td><input name="eristys_b_2_huom" type="text" aria-label="Taulukko oikea, rivi 2, Huom"></td></tr><tr><td><input name="eristys_b_3_kohde" type="text" aria-label="Taulukko oikea, rivi 3, Kohde"></td><td><input name="eristys_b_3_ryhma" type="text" aria-label="Taulukko oikea, rivi 3, Ryhmä nro"></td><td><input name="eristys_b_3_re" type="text" aria-label="Taulukko oikea, rivi 3, Re/MΩ"></td><td><input name="eristys_b_3_huom" type="text" aria-label="Taulukko oikea, rivi 3, Huom"></td></tr><tr><td><input name="eristys_b_4_kohde" type="text" aria-label="Taulukko oikea, rivi 4, Kohde"></td><td><input name="eristys_b_4_ryhma" type="text" aria-label="Taulukko oikea, rivi 4, Ryhmä nro"></td><td><input name="eristys_b_4_re" type="text" aria-label="Taulukko oikea, rivi 4, Re/MΩ"></td><td><input name="eristys_b_4_huom" type="text" aria-label="Taulukko oikea, rivi 4, Huom"></td></tr><tr><td><input name="eristys_b_5_kohde" type="text" aria-label="Taulukko oikea, rivi 5, Kohde"></td><td><input name="eristys_b_5_ryhma" type="text" aria-label="Taulukko oikea, rivi 5, Ryhmä nro"></td><td><input name="eristys_b_5_re" type="text" aria-label="Taulukko oikea, rivi 5, Re/MΩ"></td><td><input name="eristys_b_5_huom" type="text" aria-label="Taulukko oikea, rivi 5, Huom"></td></tr><tr><td><input name="eristys_b_6_kohde" type="text" aria-label="Taulukko oikea, rivi 6, Kohde"></td><td><input name="eristys_b_6_ryhma" type="text" aria-label="Taulukko oikea, rivi 6, Ryhmä nro"></td><td><input name="eristys_b_6_re" type="text" aria-label="Taulukko oikea, rivi 6, Re/MΩ"></td><td><input name="eristys_b_6_huom" type="text" aria-label="Taulukko oikea, rivi 6, Huom"></td></tr><tr><td><input name="eristys_b_7_kohde" type="text" aria-label="Taulukko oikea, rivi 7, Kohde"></td><td><input name="eristys_b_7_ryhma" type="text" aria-label="Taulukko oikea, rivi 7, Ryhmä nro"></td><td><input name="eristys_b_7_re" type="text" aria-label="Taulukko oikea, rivi 7, Re/MΩ"></td><td><input name="eristys_b_7_huom" type="text" aria-label="Taulukko oikea, rivi 7, Huom"></td></tr><tr><td><input name="eristys_b_8_kohde" type="text" aria-label="Taulukko oikea, rivi 8, Kohde"></td><td><input name="eristys_b_8_ryhma" type="text" aria-label="Taulukko oikea, rivi 8, Ryhmä nro"></td><td><input name="eristys_b_8_re" type="text" aria-label="Taulukko oikea, rivi 8, Re/MΩ"></td><td><input name="eristys_b_8_huom" type="text" aria-label="Taulukko oikea, rivi 8, Huom"></td></tr><tr><td><input name="eristys_b_9_kohde" type="text" aria-label="Taulukko oikea, rivi 9, Kohde"></td><td><input name="eristys_b_9_ryhma" type="text" aria-label="Taulukko oikea, rivi 9, Ryhmä nro"></td><td><input name="eristys_b_9_re" type="text" aria-label="Taulukko oikea, rivi 9, Re/MΩ"></td><td><input name="eristys_b_9_huom" type="text" aria-label="Taulukko oikea, rivi 9, Huom"></td></tr><tr><td><input name="eristys_b_10_kohde" type="text" aria-label="Taulukko oikea, rivi 10, Kohde"></td><td><input name="eristys_b_10_ryhma" type="text" aria-label="Taulukko oikea, rivi 10, Ryhmä nro"></td><td><input name="eristys_b_10_re" type="text" aria-label="Taulukko oikea, rivi 10, Re/MΩ"></td><td><input name="eristys_b_10_huom" type="text" aria-label="Taulukko oikea, rivi 10, Huom"></td></tr></table></div>
+      </div>
+      <div class="checks"><label class="check"><input type="checkbox" name="eristys_vaatimukset" value="kyllä"><span>Eristysresistanssit todettu vaatimusten mukaisiksi</span></label></div>
+      <label class="field"><span>Erikoistoimenpiteet mittausten suorittamisessa:</span><textarea id="eristys_erikois" name="eristys_erikois" rows="3" ></textarea></label>
+      <label class="field"><span>Liitteet</span><textarea id="eristys_liitteet" name="eristys_liitteet" rows="3" ></textarea></label>
+    </section>
+
+    <section class="card" data-section="4. Syötön automaattinen poiskytkentä">
+      <h2>4. Syötön automaattinen poiskytkentä</h2>
+      <div class="table-wrap"><table><tr><th></th><th></th><th>I<sub>k</sub>/A</th><th>Z<sub>k</sub>/Ω</th><th>Suojalaite</th><th>I<sub>n</sub>/A (suojalaitteet)</th></tr><tr><th>Keskus</th><td><input name="syotto_keskus_sarake" type="text" aria-label="Keskus, Sarake"></td><td><input name="syotto_keskus_ik" type="text" aria-label="Keskus, Ik/A"></td><td><input name="syotto_keskus_zk" type="text" aria-label="Keskus, Zk/Ω"></td><td><input name="syotto_keskus_suojalaite" type="text" aria-label="Keskus, Suojalaite"></td><td><input name="syotto_keskus_in" type="text" aria-label="Keskus, In/A"></td></tr><tr><th>Epäedullisin piste (0,4 s)</th><td><input name="syotto_p04_sarake" type="text" aria-label="Epäedullisin piste (0,4 s), Sarake"></td><td><input name="syotto_p04_ik" type="text" aria-label="Epäedullisin piste (0,4 s), Ik/A"></td><td><input name="syotto_p04_zk" type="text" aria-label="Epäedullisin piste (0,4 s), Zk/Ω"></td><td><input name="syotto_p04_suojalaite" type="text" aria-label="Epäedullisin piste (0,4 s), Suojalaite"></td><td><input name="syotto_p04_in" type="text" aria-label="Epäedullisin piste (0,4 s), In/A"></td></tr><tr><th>Epäedullisin piste (5,0 s)</th><td><input name="syotto_p50_sarake" type="text" aria-label="Epäedullisin piste (5,0 s), Sarake"></td><td><input name="syotto_p50_ik" type="text" aria-label="Epäedullisin piste (5,0 s), Ik/A"></td><td><input name="syotto_p50_zk" type="text" aria-label="Epäedullisin piste (5,0 s), Zk/Ω"></td><td><input name="syotto_p50_suojalaite" type="text" aria-label="Epäedullisin piste (5,0 s), Suojalaite"></td><td><input name="syotto_p50_in" type="text" aria-label="Epäedullisin piste (5,0 s), In/A"></td></tr></table></div>
+      <div class="checks"><label class="check"><input type="checkbox" name="syotto_mitattu" value="kyllä"><span>Oikosulkuvirta- ja silmukkaimpedanssiarvot saatu mittaamalla</span></label><label class="check"><input type="checkbox" name="syotto_laskettu" value="kyllä"><span>Oikosulkuvirta- ja silmukkaimpedanssiarvot saatu laskemalla</span></label><label class="check"><input type="checkbox" name="syotto_vaatimukset" value="kyllä"><span>Saadut arvot ovat standardin vaatimusten mukaiset</span></label></div>
+      <label class="field"><span>Liitteet</span><textarea id="syotto_liitteet" name="syotto_liitteet" rows="3" ></textarea></label>
+      <h3>Vikavirtasuojat</h3>
+      <p class="hint">Nimellisarvo/mitattu arvo</p>
+      <div class="tables">
+        <div class="table-wrap"><table><tr><th>Tyyppi ja käyttötarkoitus</th><th>Ryhmä nro</th><th>t/ms</th><th>I<sub>Δn</sub></th><th>Painiketestaus</th></tr><tr><td><input name="vika_a_1_tyyppi" type="text" aria-label="Vikavirtasuoja vasen, rivi 1, Tyyppi ja käyttötarkoitus"></td><td><input name="vika_a_1_ryhma" type="text" aria-label="Vikavirtasuoja vasen, rivi 1, Ryhmä nro"></td><td><input name="vika_a_1_t" type="text" aria-label="Vikavirtasuoja vasen, rivi 1, t/ms"></td><td><input name="vika_a_1_idn" type="text" aria-label="Vikavirtasuoja vasen, rivi 1, IΔn"></td><td><input name="vika_a_1_painike" type="text" aria-label="Vikavirtasuoja vasen, rivi 1, Painiketestaus"></td></tr><tr><td><input name="vika_a_2_tyyppi" type="text" aria-label="Vikavirtasuoja vasen, rivi 2, Tyyppi ja käyttötarkoitus"></td><td><input name="vika_a_2_ryhma" type="text" aria-label="Vikavirtasuoja vasen, rivi 2, Ryhmä nro"></td><td><input name="vika_a_2_t" type="text" aria-label="Vikavirtasuoja vasen, rivi 2, t/ms"></td><td><input name="vika_a_2_idn" type="text" aria-label="Vikavirtasuoja vasen, rivi 2, IΔn"></td><td><input name="vika_a_2_painike" type="text" aria-label="Vikavirtasuoja vasen, rivi 2, Painiketestaus"></td></tr><tr><td><input name="vika_a_3_tyyppi" type="text" aria-label="Vikavirtasuoja vasen, rivi 3, Tyyppi ja käyttötarkoitus"></td><td><input name="vika_a_3_ryhma" type="text" aria-label="Vikavirtasuoja vasen, rivi 3, Ryhmä nro"></td><td><input name="vika_a_3_t" type="text" aria-label="Vikavirtasuoja vasen, rivi 3, t/ms"></td><td><input name="vika_a_3_idn" type="text" aria-label="Vikavirtasuoja vasen, rivi 3, IΔn"></td><td><input name="vika_a_3_painike" type="text" aria-label="Vikavirtasuoja vasen, rivi 3, Painiketestaus"></td></tr></table></div>
+        <div class="table-wrap"><table><tr><th>Tyyppi ja käyttötarkoitus</th><th>Ryhmä nro</th><th>t/ms</th><th>I<sub>Δn</sub></th><th>Painiketestaus</th></tr><tr><td><input name="vika_b_1_tyyppi" type="text" aria-label="Vikavirtasuoja oikea, rivi 1, Tyyppi ja käyttötarkoitus"></td><td><input name="vika_b_1_ryhma" type="text" aria-label="Vikavirtasuoja oikea, rivi 1, Ryhmä nro"></td><td><input name="vika_b_1_t" type="text" aria-label="Vikavirtasuoja oikea, rivi 1, t/ms"></td><td><input name="vika_b_1_idn" type="text" aria-label="Vikavirtasuoja oikea, rivi 1, IΔn"></td><td><input name="vika_b_1_painike" type="text" aria-label="Vikavirtasuoja oikea, rivi 1, Painiketestaus"></td></tr><tr><td><input name="vika_b_2_tyyppi" type="text" aria-label="Vikavirtasuoja oikea, rivi 2, Tyyppi ja käyttötarkoitus"></td><td><input name="vika_b_2_ryhma" type="text" aria-label="Vikavirtasuoja oikea, rivi 2, Ryhmä nro"></td><td><input name="vika_b_2_t" type="text" aria-label="Vikavirtasuoja oikea, rivi 2, t/ms"></td><td><input name="vika_b_2_idn" type="text" aria-label="Vikavirtasuoja oikea, rivi 2, IΔn"></td><td><input name="vika_b_2_painike" type="text" aria-label="Vikavirtasuoja oikea, rivi 2, Painiketestaus"></td></tr><tr><td><input name="vika_b_3_tyyppi" type="text" aria-label="Vikavirtasuoja oikea, rivi 3, Tyyppi ja käyttötarkoitus"></td><td><input name="vika_b_3_ryhma" type="text" aria-label="Vikavirtasuoja oikea, rivi 3, Ryhmä nro"></td><td><input name="vika_b_3_t" type="text" aria-label="Vikavirtasuoja oikea, rivi 3, t/ms"></td><td><input name="vika_b_3_idn" type="text" aria-label="Vikavirtasuoja oikea, rivi 3, IΔn"></td><td><input name="vika_b_3_painike" type="text" aria-label="Vikavirtasuoja oikea, rivi 3, Painiketestaus"></td></tr></table></div>
+      </div>
+      <div class="checks"><label class="check"><input type="checkbox" name="vika_vaatimukset" value="kyllä"><span>Toiminnat todettu standardien vaatimusten mukaisiksi</span></label></div>
+      <p class="hint">Käyttötarkoitus: VS = vikasuojaus, LS = lisäsuojaus, PS = palosuojaus</p>
+      <label class="field"><span>Liitteet</span><textarea id="vika_liitteet" name="vika_liitteet" rows="3" ></textarea></label>
+    </section>
+
+    <section class="card" data-section="5. Kiertosuunnan tarkastus">
+      <h2>5. Kiertosuunnan tarkastus</h2>
+      <div class="checks"><label class="check"><input type="checkbox" name="kierto_keskus" value="kyllä"><span>Keskus</span></label><label class="check"><input type="checkbox" name="kierto_pistorasiat" value="kyllä"><span>3-vaihepistorasiat</span></label><label class="check"><input type="checkbox" name="kierto_ei" value="kyllä"><span>Ei sisälly asennukseen</span></label></div>
+    </section>
+
+    <section class="card" data-section="6. Toiminta- ja käyttötestit">
+      <h2>6. Toiminta- ja käyttötestit</h2>
+      <div class="checks"><label class="check"><input type="checkbox" name="toiminta_koneet" value="kyllä"><span>Koneet ja laitteet</span></label><label class="check"><input type="checkbox" name="toiminta_kokonaisuudet" value="kyllä"><span>Toiminnalliset kokonaisuudet</span></label><label class="check"><input type="checkbox" name="toiminta_ei" value="kyllä"><span>Ei sisälly asennukseen</span></label></div>
+    </section>
+
+    <section class="card" data-section="7. EMC-suojaus">
+      <h2>7. EMC-suojaus</h2>
+      <p>EMC-suojauksen toteuttamiseksi on kohteessa käytetty seuraavia menetelmiä</p>
+      <div class="checks"><label class="check"><input type="checkbox" name="emc_tns" value="kyllä"><span>TN-S-järjestelmä</span></label></div>
+      <label class="field"><span>Muuta, mitä?</span><input id="emc_muuta" name="emc_muuta" type="text" ></label>
+      <label class="field"><span>Liitteet</span><textarea id="emc_liitteet" name="emc_liitteet" rows="3" ></textarea></label>
+      <div class="checks"><label class="check"><input type="checkbox" name="emc_vaatimukset" value="kyllä"><span>Sähkölaitteisto täyttää sähköturvallisuuslain ja valtioneuvoston asetuksen (1466/2007) sähkömagneettista yhteensopivuutta koskevat vaatimukset</span></label></div>
+    </section>
+
+    <section class="card" data-section="8. Huolto- ja kunnossapito-ohjelman tarve">
+      <h2>8. Huolto- ja kunnossapito-ohjelman tarve</h2>
+      <p>Kohteen kunnossapito-ohjelma</p>
+      <div class="checks"><label class="check"><input type="checkbox" name="huolto_vaaditaan" value="kyllä"><span>vaaditaan</span></label><label class="check"><input type="checkbox" name="huolto_ei" value="kyllä"><span>ei vaadita</span></label></div>
+      <div class="checks"><label class="check"><input type="checkbox" name="huolto_ohjelma" value="kyllä"><span>Kohteessa on huolto- ja kunnossapito-ohjelma</span></label><label class="check"><input type="checkbox" name="huolto_ohjeet" value="kyllä"><span>Kohteessa on käyttö-, huolto- ja kunnossapito-ohjeet</span></label><label class="check"><input type="checkbox" name="huolto_poistumis" value="kyllä"><span>Kohteessa on poistumisreittivalaistus</span></label><label class="check"><input type="checkbox" name="huolto_poistumis_ohjelma" value="kyllä"><span>Kohteessa on poistumisreittivalaistusta koskeva kunnossapito-ohjelma</span></label></div>
+    </section>
+
+    <section class="card" data-section="9. Seuraava määräaikaistarkastus">
+      <h2>9. Seuraava määräaikaistarkastus</h2>
+      <p>Kohde:</p>
+      <div class="checks"><label class="check"><input type="checkbox" name="maara_vaaditaan" value="kyllä"><span>vaaditaan</span></label><label class="check"><input type="checkbox" name="maara_ei" value="kyllä"><span>ei vaadita</span></label></div>
+      <label class="field"><span>määräaikaistarkastuksen ajankohta</span><input id="maara_ajankohta" name="maara_ajankohta" type="text" ></label>
+      <label class="field"><span>Huom!</span><textarea id="maara_huom" name="maara_huom" rows="3" ></textarea></label>
+    </section>
+
+    <section class="card" data-section="10. Kohteen toteutuksessa käytetyt standardit">
+      <h2>10. Kohteen toteutuksessa käytetyt standardit</h2>
+      <p>Toteutuksessa on käytetty standardikäsikirjaa SFS 600/20</p>
+      <div class="grid">
+        <label class="field"><span>SFS 600/20</span><input id="standardi_1" name="standardi_1" type="text" ></label>
+        <label class="field"><span>ja</span><input id="standardi_2" name="standardi_2" type="text" ></label>
+      </div>
+      <label class="field"><span>muuta, mitä?</span><textarea id="standardi_muuta" name="standardi_muuta" rows="3" ></textarea></label>
+      <div class="checks"><label class="check"><input type="checkbox" name="standardi_todettu" value="kyllä"><span>Kohde on todettu edellä mainittujen standardien vaatimusten mukaisesti toteutetuksi</span></label></div>
+    </section>
+
+    <section class="card" data-section="11. Palovaroittimet">
+      <h2>11. Palovaroittimet</h2>
+      <div class="checks"><label class="check"><input type="checkbox" name="palo_vaatimukset" value="kyllä"><span>Vakuutamme, että asennetut palovaroittimet täyttävät niille säädöksissä ja määräyksissä asetetut vaatimukset (pelastustoimen laitelaki, asetus palovaroittimien teknisistä ominaisuuksista, sähköturvallisuussäädökset jne.) ja että ne on asennettu ao. suunnitelman mukaisesti.</span></label></div>
+      <div class="checks"><label class="check"><input type="checkbox" name="palo_ohjeet" value="kyllä"><span>Palovaroittimen käyttö- ja huolto-ohjeet on luovutettu.</span></label></div>
+      <label class="field"><span>Selvitys kuinka palovaroittimien virran ja varavirran syöttö on toteutettu:</span><textarea id="palo_syotto" name="palo_syotto" rows="3" ></textarea></label>
+      <label class="field"><span>Lisätietoja:</span><textarea id="palo_lisatietoja" name="palo_lisatietoja" rows="3" ></textarea></label>
+      <div class="checks"><label class="check"><input type="checkbox" name="palo_todistus" value="kyllä"><span>Palovaroittimien osalta on laadittu erillinen asennustodistus, jossa on mainittu edellä esitetyt asiat ja joka on tämän pöytäkirjan liitteenä.</span></label></div>
+    </section>
+
+    <section class="card" data-section="12. Tarkastuksen tekijä(t)">
+      <h2>12. Tarkastuksen tekijä(t)</h2>
+      <div class="grid two">
+        <label class="field"><span>Päiväys</span><input id="tekija1_pvm" name="tekija1_pvm" type="text" ></label>
+        <label class="field"><span>Päiväys</span><input id="tekija2_pvm" name="tekija2_pvm" type="text" ></label>
+        <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tekija1_nimi" name="tekija1_nimi" type="text" ></label>
+        <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tekija2_nimi" name="tekija2_nimi" type="text" ></label>
+      </div>
+      <label class="field"><span>Mittauksissa käytetyt mittalaitteet</span><textarea id="mittalaitteet" name="mittalaitteet" rows="3" ></textarea></label>
+    </section>
+
+    <section class="card" data-section="13. Luovutusmerkintä">
+      <h2>13. Luovutusmerkintä</h2>
+      <p>a) Ilmoitus kohteen valmistumisesta tehty:</p>
+      <div class="checks"><label class="check"><input type="checkbox" name="luovutus_verkko" value="kyllä"><span>Verkkoyhtiö</span></label><label class="check"><input type="checkbox" name="luovutus_tukes" value="kyllä"><span>TUKES</span></label></div>
+      <label class="field"><span>Verkkoyhtiön nimi</span><textarea id="luovutus_verkkoyhtio" name="luovutus_verkkoyhtio" rows="3" ></textarea></label>
+      <p>b) Käytön opastus</p>
+      <div class="checks"><label class="check"><input type="checkbox" name="luovutus_opastus" value="kyllä"><span>Käytön opastus</span></label></div>
+      <div class="date-row">
+        <span>Sovittu pidettäväksi pvm</span>
+        <input name="opastus_pv" type="text" aria-label="Käytön opastus, päivä" inputmode="numeric">
+        <span>.</span>
+        <input name="opastus_kk" type="text" aria-label="Käytön opastus, kuukausi" inputmode="numeric">
+        <span>20</span>
+        <input name="opastus_vv" type="text" aria-label="Käytön opastus, vuosi" inputmode="numeric">
+      </div>
+      <p>c) Käyttöönottotarkastuspöytäkirja luovutettu liitteineen</p>
+      <div class="checks"><label class="check"><input type="checkbox" name="luovutus_poytakirja" value="kyllä"><span>Käyttöönottotarkastuspöytäkirja luovutettu liitteineen</span></label></div>
+      <label class="field"><span>Liitteet</span><textarea id="luovutus_liitteet" name="luovutus_liitteet" rows="3" ></textarea></label>
+      <p>d) Piirustukset ja muut dokumentit luovutettu</p>
+      <div class="checks"><label class="check"><input type="checkbox" name="luovutus_piirustukset" value="kyllä"><span>Piirustukset ja muut dokumentit luovutettu</span></label></div>
+      <label class="field"><span>Luettelo piirrustuksista ja dokumenteista:</span><textarea id="luovutus_luettelo" name="luovutus_luettelo" rows="3" ></textarea></label>
+      <label class="field"><span>Lisätietoja:</span><textarea id="luovutus_lisatietoja" name="luovutus_lisatietoja" rows="3" ></textarea></label>
+      <div class="grid two">
+        <label class="field"><span>Päiväys</span><input id="luovutus_pvm" name="luovutus_pvm" type="text" ></label>
+        <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="luovutus_nimi" name="luovutus_nimi" type="text" ></label>
+      </div>
+    </section>
+
+    <section class="card" data-section="14. Tilaajan tai hänen edustajansa kuittaus">
+      <h2>14. Tilaajan tai hänen edustajansa kuittaus</h2>
+      <p>Olen vastaanottanut kohdassa 12, Luovutusmerkintä, ilmoitetut suoritukset.</p>
+      <p>Pöytäkirja säilytettävä ja tarvittaessa esitettävä koko sähkölaitteiston käyttöiän ajan.</p>
+      <div class="grid two">
+        <label class="field"><span>Päiväys</span><input id="tilaaja_pvm" name="tilaaja_pvm" type="text" ></label>
+        <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tilaaja_nimi" name="tilaaja_nimi" type="text" ></label>
+      </div>
+    </section>
+
+    <section class="card" data-section="Kuvat">
+      <h2>Kuvat</h2>
+      <label class="field">
+        <span>Lisää kuvia</span>
+        <input id="image-input" type="file" accept="image/*" multiple>
+      </label>
+      <ul id="image-list" class="image-list"></ul>
+    </section>
+
+    <section class="card" data-section="Havaitut puutteet">
+      <h2>Havaitut puutteet</h2>
+      <label class="field"><span>Havaitut puutteet</span><textarea id="havaitut_puutteet" name="havaitut_puutteet" rows="3" ></textarea></label>
+    </section>
+  </form>
+
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script src="vendor/fontkit.umd.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
