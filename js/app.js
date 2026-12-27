@@ -5,6 +5,10 @@
   const imageInput = document.getElementById("image-input");
   const imageList = document.getElementById("image-list");
   const images = [];
+  const attachmentInput = document.getElementById("pdf-attachment-input");
+  const attachmentName = document.getElementById("pdf-attachment-name");
+  const attachmentClear = document.getElementById("pdf-attachment-clear");
+  let attachment = null;
   const signaturePad = document.getElementById("signature-pad");
   const signatureClear = document.getElementById("signature-clear");
   const signatureCtx = signaturePad.getContext("2d");
@@ -95,7 +99,20 @@
       const item = document.createElement("li");
       const img = document.createElement("img");
       img.src = image.dataUrl;
-      img.alt = image.name;
+      img.alt = image.name || image.fileName;
+      const nameField = document.createElement("label");
+      nameField.className = "field";
+      const nameLabel = document.createElement("span");
+      nameLabel.textContent = "Nimi";
+      const nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.value = image.name;
+      nameInput.setAttribute("aria-label", "Kuvan nimi");
+      nameInput.addEventListener("input", () => {
+        image.name = nameInput.value;
+        img.alt = image.name.trim() || image.fileName;
+      });
+      nameField.append(nameLabel, nameInput);
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "Poista";
@@ -103,7 +120,7 @@
         images.splice(index, 1);
         renderImages();
       });
-      item.append(img, remove);
+      item.append(img, nameField, remove);
       imageList.append(item);
     });
   }
@@ -122,10 +139,52 @@
     for (const file of files) {
       if (!file.type.startsWith("image/")) continue;
       const dataUrl = await readFile(file);
-      images.push({ name: file.name, dataUrl });
+      images.push({ fileName: file.name, name: "", dataUrl });
     }
     imageInput.value = "";
     renderImages();
+  });
+
+  function renderAttachment() {
+    const hasAttachment = Boolean(attachment);
+    attachmentName.hidden = !hasAttachment;
+    attachmentClear.hidden = !hasAttachment;
+    attachmentName.textContent = hasAttachment ? attachment.fileName : "";
+  }
+
+  function readAttachment(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(new Uint8Array(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  attachmentInput.addEventListener("change", async () => {
+    const file = (attachmentInput.files || [])[0];
+    attachmentInput.value = "";
+    if (!file) return;
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    if (!isPdf) {
+      setStatus("Liitteeksi voi lisätä vain PDF-tiedoston.", true);
+      return;
+    }
+    try {
+      attachment = { fileName: file.name, bytes: await readAttachment(file) };
+      renderAttachment();
+      setStatus("", false);
+    } catch (error) {
+      console.error(error);
+      attachment = null;
+      renderAttachment();
+      setStatus("PDF-liitettä ei voitu lukea.", true);
+    }
+  });
+
+  attachmentClear.addEventListener("click", () => {
+    attachment = null;
+    renderAttachment();
   });
 
   function fieldValue(el) {
@@ -281,7 +340,7 @@
     function blockHeight(block) {
       if (block.type === "image") {
         const captionHeight = block.caption
-          ? wrapText(block.caption, regular, 9, innerWidth).length * lineHeight(9)
+          ? wrapText(block.caption, regular, 9, innerWidth).length * lineHeight(9) + 4
           : 0;
         return captionHeight + block.height + 8;
       }
@@ -378,6 +437,13 @@
         }
         if (block.type === "image") {
           ensureBlock(blockHeight(block));
+          page.drawImage(block.png, {
+            x: margin + boxPadX,
+            y: y - block.height,
+            width: block.width,
+            height: block.height,
+          });
+          y -= block.height + 4;
           if (block.caption) {
             wrapText(block.caption, regular, 9, innerWidth).forEach((line) => {
               page.drawText(line, {
@@ -389,14 +455,9 @@
               });
               y -= lineHeight(9);
             });
+            y -= 4;
           }
-          page.drawImage(block.png, {
-            x: margin + boxPadX,
-            y: y - block.height,
-            width: block.width,
-            height: block.height,
-          });
-          y -= block.height + 8;
+          y -= 4;
           return;
         }
 
@@ -447,7 +508,7 @@
 
     sections.forEach((section) => {
       const title = section.getAttribute("data-section");
-      if (title === "Kuvat" || title === "Havaitut puutteet" || title === "Allekirjoitus") return;
+      if (title === "Kuvat" || title === "Liite" || title === "Havaitut puutteet" || title === "Allekirjoitus") return;
       drawBoxedSection(title, sectionBlocks(section));
     });
 
@@ -467,7 +528,7 @@
           png,
           width,
           height,
-          caption: image.name || "",
+          caption: (image.name || "").trim(),
         });
       }
       drawBoxedSection("Kuvat", imageBlocks);
@@ -489,6 +550,17 @@
         height: height * scale,
         caption: "",
       }]);
+    }
+
+    if (attachment) {
+      let attached;
+      try {
+        attached = await PDFDocument.load(attachment.bytes.slice());
+      } catch (error) {
+        throw new Error("PDF-liitettä ei voitu avata");
+      }
+      const copied = await pdf.copyPages(attached, attached.getPageIndices());
+      copied.forEach((copiedPage) => pdf.addPage(copiedPage));
     }
 
     const number = (form.elements.poytakirjan_nro.value || "").trim();
