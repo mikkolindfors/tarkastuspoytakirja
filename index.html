@@ -200,7 +200,7 @@
       <div class="checks"><label class="check"><input type="checkbox" name="jatkuvuus_todettu" value="kyllä"><span>Todettu kaikista laitteista ja pistorasioista</span></label></div>
       <div class="grid">
         <label class="field"><span>Suurin resistanssi</span><input id="jatkuvuus_resistanssi" name="jatkuvuus_resistanssi" type="text" ></label>
-        <label class="field"><span>Ω, ryhmässä</span><input id="jatkuvuus_ryhma" name="jatkuvuus_ryhma" type="text" ></label>
+        <label class="field"><span>Ω, ryhmässä / kohde</span><input id="jatkuvuus_ryhma" name="jatkuvuus_ryhma" type="text" ></label>
       </div>
       <div class="checks"><label class="check"><input type="checkbox" name="jatkuvuus_vaatimukset" value="kyllä"><span>Jatkuvuus todettu vaatimusten mukaiseksi</span></label></div>
       <label class="field"><span>Liitteet</span><textarea id="jatkuvuus_liitteet" name="jatkuvuus_liitteet" rows="3" ></textarea></label>
@@ -270,9 +270,9 @@
     <section class="card" data-section="10. Kohteen toteutuksessa käytetyt standardit">
       <h2>10. Kohteen toteutuksessa käytetyt standardit</h2>
       <p>Toteutuksessa on käytetty standardikäsikirjaa SFS 600/20</p>
-      <div class="grid">
-        <label class="field"><span>SFS 600/20</span><input id="standardi_1" name="standardi_1" type="text" ></label>
-        <label class="field"><span>ja</span><input id="standardi_2" name="standardi_2" type="text" ></label>
+      <div class="grid two">
+        <label class="field"><span>Standardi tai vuosi</span><input id="standardi_1" name="standardi_1" type="text" autocomplete="off"></label>
+        <label class="field"><span>ja</span><input id="standardi_2" name="standardi_2" type="text" autocomplete="off" aria-label="Toinen standardi tai vuosi"></label>
       </div>
       <label class="field"><span>muuta, mitä?</span><textarea id="standardi_muuta" name="standardi_muuta" rows="3" ></textarea></label>
       <div class="checks"><label class="check"><input type="checkbox" name="standardi_todettu" value="kyllä"><span>Kohde on todettu edellä mainittujen standardien vaatimusten mukaisesti toteutetuksi</span></label></div>

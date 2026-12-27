@@ -36,11 +36,63 @@
     return `${value("day")}.${value("month")}.${value("year")}`;
   }
 
-  function prefillKnownFields() {
+  const BASIC_INFO_KEY = "tarkastuspoytakirja.perustiedot";
+  const BASIC_INFO_FIELDS = [
+    "tyonumero",
+    "kohteen_nimi",
+    "kohteen_osoite",
+    "rakentajan_nimi",
+    "rakentajan_osoite",
+    "sahkotoiden_johtaja",
+    "puhelinnumero",
+    "sahkoposti",
+  ];
+
+  function isBasicInfoField(el) {
+    return Boolean(el && BASIC_INFO_FIELDS.includes(el.name));
+  }
+
+  function readBasicInfo() {
+    try {
+      const raw = localStorage.getItem(BASIC_INFO_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function saveBasicInfo() {
+    const data = {};
+    BASIC_INFO_FIELDS.forEach((name) => {
+      const el = form.elements[name];
+      data[name] = el ? el.value : "";
+    });
+    try {
+      localStorage.setItem(BASIC_INFO_KEY, JSON.stringify(data));
+    } catch (error) {
+      /* Private mode can block storage; the form still works for this visit. */
+    }
+  }
+
+  function restoreBasicInfo() {
+    const data = readBasicInfo();
+    if (!data || typeof data !== "object") return false;
+    BASIC_INFO_FIELDS.forEach((name) => {
+      const el = form.elements[name];
+      if (el && Object.prototype.hasOwnProperty.call(data, name)) {
+        el.value = data[name] == null ? "" : String(data[name]);
+      }
+    });
+    return true;
+  }
+
+  function prefillKnownFields(options) {
+    const skipCompany = Boolean(options && options.skipCompany);
     const today = helsinkiDate();
     form.querySelectorAll("[data-prefill='date']").forEach((input) => {
       if (!input.value) input.value = today;
     });
+    if (skipCompany) return;
     form.querySelectorAll("[data-prefill='company']").forEach((input) => {
       if (!input.value) input.value = "Top Service Sähköpalvelu";
     });
@@ -98,7 +150,15 @@
   signatureClear.addEventListener("click", clearSignature);
   window.addEventListener("resize", resizeSignaturePad);
   resizeSignaturePad();
-  prefillKnownFields();
+  const restoredBasicInfo = restoreBasicInfo();
+  prefillKnownFields({ skipCompany: restoredBasicInfo });
+  saveBasicInfo();
+  BASIC_INFO_FIELDS.forEach((name) => {
+    const el = form.elements[name];
+    if (!el) return;
+    el.addEventListener("input", saveBasicInfo);
+    el.addEventListener("change", saveBasicInfo);
+  });
 
   function setStatus(message, isError) {
     statusEl.hidden = !message;
@@ -280,41 +340,205 @@
     return (el.value || "").trim();
   }
 
-  function labelFor(el, context) {
-    const parts = [];
-    if (context) parts.push(context);
-    if (el.getAttribute("aria-label")) parts.push(el.getAttribute("aria-label"));
-    else {
-      const field = el.closest(".field");
-      const check = el.closest(".check");
-      const span = (field || check) && (field || check).querySelector("span");
-      if (span && span.textContent.trim()) parts.push(span.textContent.trim());
-    }
-    return parts.join(", ");
+  function namedValue(name) {
+    const el = form.elements[name];
+    return el ? fieldValue(el) : "";
   }
 
-  function collectSection(section) {
-    const lines = [];
+  function fieldLabel(el) {
+    if (el.getAttribute("aria-label")) return el.getAttribute("aria-label");
+    const field = el.closest(".field");
+    const check = el.closest(".check");
+    const span = (field || check) && (field || check).querySelector("span");
+    if (span && span.textContent.trim()) return span.textContent.trim();
+    return "";
+  }
+
+  function textBlock(text, bold) {
+    return { type: "text", text, bold: Boolean(bold) };
+  }
+
+  function filledTable(headers, rows) {
+    const kept = rows.filter((row) => row.some((cell) => cell));
+    if (!kept.length) return null;
+    return { type: "table", headers, rows: kept };
+  }
+
+  function collectGeneric(section) {
+    const blocks = [];
     let heading = "";
+    let headingPrinted = false;
     let itemTitle = "";
+    let itemPrinted = false;
     const walk = (node) => {
       if (node.nodeType !== 1) return;
-      if (node.matches("h3")) heading = node.textContent.trim();
-      if (node.matches(".item-title")) itemTitle = node.textContent.replace(/\s+/g, " ").trim();
+      if (node.matches("h3")) {
+        heading = node.textContent.trim();
+        headingPrinted = false;
+      }
+      if (node.matches(".item-title")) {
+        itemTitle = node.textContent.replace(/\s+/g, " ").trim();
+        itemPrinted = false;
+      }
       if (node.matches("input, textarea")) {
         if (node.type === "file" || node.type === "button") return;
         const value = fieldValue(node);
         if (!value) return;
-        const context = node.closest(".item") ? itemTitle : heading;
-        const label = labelFor(node, context);
-        if (node.type === "checkbox") lines.push(label || "Valittu");
-        else lines.push(label ? `${label}: ${value}` : value);
+        const inItem = Boolean(node.closest(".item"));
+        if (inItem) {
+          if (itemTitle && !itemPrinted) {
+            blocks.push(textBlock(itemTitle, true));
+            itemPrinted = true;
+          }
+        } else if (heading && !headingPrinted) {
+          blocks.push(textBlock(heading, true));
+          headingPrinted = true;
+        }
+        const label = fieldLabel(node);
+        if (node.type === "checkbox") blocks.push(textBlock(label || "Valittu"));
+        else blocks.push(textBlock(label ? `${label}: ${value}` : value));
         return;
       }
       Array.from(node.children).forEach(walk);
     };
     walk(section);
-    return lines;
+    return blocks;
+  }
+
+  function collectContinuity() {
+    const blocks = [];
+    if (namedValue("jatkuvuus_todettu")) {
+      blocks.push(textBlock("Todettu kaikista laitteista ja pistorasioista"));
+    }
+    const table = filledTable(
+      ["Suurin resistanssi", "Ω, ryhmässä / kohde"],
+      [[namedValue("jatkuvuus_resistanssi"), namedValue("jatkuvuus_ryhma")]]
+    );
+    if (table) blocks.push(table);
+    if (namedValue("jatkuvuus_vaatimukset")) {
+      blocks.push(textBlock("Jatkuvuus todettu vaatimusten mukaiseksi"));
+    }
+    const attachments = namedValue("jatkuvuus_liitteet");
+    if (attachments) blocks.push(textBlock(`Liitteet: ${attachments}`));
+    return blocks;
+  }
+
+  function insulationRows(prefix) {
+    const rows = [];
+    for (let i = 1; i <= 10; i += 1) {
+      rows.push([
+        namedValue(`${prefix}_${i}_kohde`),
+        namedValue(`${prefix}_${i}_ryhma`),
+        namedValue(`${prefix}_${i}_re`),
+        namedValue(`${prefix}_${i}_huom`),
+      ]);
+    }
+    return rows;
+  }
+
+  function collectInsulation() {
+    const blocks = [];
+    const headers = ["Kohde", "Ryhmä nro", "Re/MΩ", "Huom"];
+    const left = filledTable(headers, insulationRows("eristys_a"));
+    const right = filledTable(headers, insulationRows("eristys_b"));
+    if (left) blocks.push(left);
+    if (right) blocks.push(right);
+    if (namedValue("eristys_vaatimukset")) {
+      blocks.push(textBlock("Eristysresistanssit todettu vaatimusten mukaisiksi"));
+    }
+    const special = namedValue("eristys_erikois");
+    if (special) blocks.push(textBlock(`Erikoistoimenpiteet mittausten suorittamisessa: ${special}`));
+    const attachments = namedValue("eristys_liitteet");
+    if (attachments) blocks.push(textBlock(`Liitteet: ${attachments}`));
+    return blocks;
+  }
+
+  function rcdRows(prefix) {
+    const rows = [];
+    for (let i = 1; i <= 3; i += 1) {
+      rows.push([
+        namedValue(`${prefix}_${i}_tyyppi`),
+        namedValue(`${prefix}_${i}_ryhma`),
+        namedValue(`${prefix}_${i}_t`),
+        namedValue(`${prefix}_${i}_idn`),
+        namedValue(`${prefix}_${i}_painike`),
+      ]);
+    }
+    return rows;
+  }
+
+  function collectDisconnection() {
+    const blocks = [];
+    const supplyData = [
+      [namedValue("syotto_keskus_sarake"), namedValue("syotto_keskus_ik"), namedValue("syotto_keskus_zk"), namedValue("syotto_keskus_suojalaite"), namedValue("syotto_keskus_in")],
+      [namedValue("syotto_p04_sarake"), namedValue("syotto_p04_ik"), namedValue("syotto_p04_zk"), namedValue("syotto_p04_suojalaite"), namedValue("syotto_p04_in")],
+      [namedValue("syotto_p50_sarake"), namedValue("syotto_p50_ik"), namedValue("syotto_p50_zk"), namedValue("syotto_p50_suojalaite"), namedValue("syotto_p50_in")],
+    ];
+    if (supplyData.some((row) => row.some((cell) => cell))) {
+      blocks.push({
+        type: "table",
+        headers: ["", "", "Ik/A", "Zk/Ω", "Suojalaite", "In/A"],
+        rows: [
+          ["Keskus", ...supplyData[0]],
+          ["Epäedullisin piste (0,4 s)", ...supplyData[1]],
+          ["Epäedullisin piste (5,0 s)", ...supplyData[2]],
+        ],
+      });
+    }
+    if (namedValue("syotto_mitattu")) {
+      blocks.push(textBlock("Oikosulkuvirta- ja silmukkaimpedanssiarvot saatu mittaamalla"));
+    }
+    if (namedValue("syotto_laskettu")) {
+      blocks.push(textBlock("Oikosulkuvirta- ja silmukkaimpedanssiarvot saatu laskemalla"));
+    }
+    if (namedValue("syotto_vaatimukset")) {
+      blocks.push(textBlock("Saadut arvot ovat standardin vaatimusten mukaiset"));
+    }
+    const supplyAttachments = namedValue("syotto_liitteet");
+    if (supplyAttachments) blocks.push(textBlock(`Liitteet: ${supplyAttachments}`));
+
+    const rcdHeaders = ["Tyyppi ja käyttötarkoitus", "Ryhmä nro", "t/ms", "IΔn", "Painiketestaus"];
+    const left = filledTable(rcdHeaders, rcdRows("vika_a"));
+    const right = filledTable(rcdHeaders, rcdRows("vika_b"));
+    if (left || right || namedValue("vika_vaatimukset") || namedValue("vika_liitteet")) {
+      blocks.push(textBlock("Vikavirtasuojat", true));
+    }
+    if (left) blocks.push(left);
+    if (right) blocks.push(right);
+    if (namedValue("vika_vaatimukset")) {
+      blocks.push(textBlock("Toiminnat todettu standardien vaatimusten mukaisiksi"));
+    }
+    const rcdAttachments = namedValue("vika_liitteet");
+    if (rcdAttachments) blocks.push(textBlock(`Liitteet: ${rcdAttachments}`));
+    return blocks;
+  }
+
+  function collectStandards() {
+    const blocks = [];
+    const first = namedValue("standardi_1");
+    const second = namedValue("standardi_2");
+    const extra = namedValue("standardi_muuta");
+    const confirmed = namedValue("standardi_todettu");
+    if (first || second || extra || confirmed) {
+      let sentence = "Toteutuksessa on käytetty standardikäsikirjaa SFS 600/20";
+      if (first && second) sentence += `: ${first} ja ${second}`;
+      else if (first || second) sentence += `: ${first || second}`;
+      blocks.push(textBlock(sentence));
+    }
+    if (extra) blocks.push(textBlock(`muuta, mitä?: ${extra}`));
+    if (confirmed) {
+      blocks.push(textBlock("Kohde on todettu edellä mainittujen standardien vaatimusten mukaisesti toteutetuksi"));
+    }
+    return blocks;
+  }
+
+  function collectSectionContent(section) {
+    const title = section.getAttribute("data-section") || "";
+    if (title.startsWith("2. ")) return collectContinuity();
+    if (title.startsWith("3. ")) return collectInsulation();
+    if (title.startsWith("4. ")) return collectDisconnection();
+    if (title.startsWith("10. ")) return collectStandards();
+    return collectGeneric(section);
   }
 
   async function bytesFromUrl(url) {
@@ -494,6 +718,28 @@
       return size + 4;
     }
 
+    function tableLayout(block) {
+      const size = 8;
+      const padX = 3;
+      const padY = 3;
+      const colCount = Math.max(block.headers.length, 1);
+      const colWidth = innerWidth / colCount;
+
+      function rowHeight(cells, font) {
+        let maxLines = 1;
+        cells.forEach((cell) => {
+          const text = cell || " ";
+          maxLines = Math.max(maxLines, wrapText(text, font, size, colWidth - padX * 2).length);
+        });
+        return maxLines * lineHeight(size) + padY;
+      }
+
+      const headerHeight = rowHeight(block.headers, bold);
+      const rowHeights = block.rows.map((row) => rowHeight(row, regular));
+      const total = headerHeight + rowHeights.reduce((sum, height) => sum + height, 0) + 6;
+      return { size, padX, padY, colWidth, headerHeight, rowHeights, total };
+    }
+
     function blockHeight(block) {
       if (block.type === "image") {
         const captionHeight = block.caption
@@ -501,7 +747,51 @@
           : 0;
         return captionHeight + block.height + 8;
       }
+      if (block.type === "table") return tableLayout(block).total;
       return wrapText(block.text, block.font, block.size, innerWidth).length * lineHeight(block.size);
+    }
+
+    function drawTableRow(cells, layout, font, fillHeader) {
+      const top = y;
+      const height = fillHeader
+        ? layout.headerHeight
+        : (() => {
+            let maxLines = 1;
+            cells.forEach((cell) => {
+              maxLines = Math.max(maxLines, wrapText(cell || " ", font, layout.size, layout.colWidth - layout.padX * 2).length);
+            });
+            return maxLines * lineHeight(layout.size) + layout.padY;
+          })();
+      cells.forEach((cell, index) => {
+        const x = margin + boxPadX + index * layout.colWidth;
+        if (fillHeader) {
+          page.drawRectangle({
+            x,
+            y: top - height,
+            width: layout.colWidth,
+            height,
+            color: rgb(0.93, 0.96, 0.96),
+          });
+        }
+        page.drawRectangle({
+          x,
+          y: top - height,
+          width: layout.colWidth,
+          height,
+          borderColor,
+          borderWidth: 0.7,
+        });
+        wrapText(cell || "", font, layout.size, layout.colWidth - layout.padX * 2).forEach((line, lineIndex) => {
+          page.drawText(line, {
+            x: x + layout.padX,
+            y: top - layout.padY - layout.size - lineIndex * lineHeight(layout.size),
+            size: layout.size,
+            font,
+            color: rgb(0.1, 0.12, 0.15),
+          });
+        });
+      });
+      y -= height;
     }
 
     function drawBoxedSection(title, blocks) {
@@ -592,6 +882,33 @@
           }
           if (groupHeight + boxPadY < usableHeight) ensureBlock(groupHeight);
         }
+        if (block.type === "table") {
+          const layout = tableLayout(block);
+          const firstChunk = layout.headerHeight + (layout.rowHeights[0] || 0) + 6;
+          ensureBlock(Math.min(layout.total, firstChunk + boxPadY));
+          const drawHeader = () => drawTableRow(block.headers, layout, bold, true);
+          if (y - layout.headerHeight < pageBottom + boxPadY) {
+            closeFragment();
+            continuation = true;
+            newPage();
+            openFragment();
+          }
+          drawHeader();
+          block.rows.forEach((row, rowIndex) => {
+            const rowH = layout.rowHeights[rowIndex];
+            if (y - rowH < pageBottom + boxPadY) {
+              closeFragment();
+              continuation = true;
+              newPage();
+              openFragment();
+              drawHeader();
+            }
+            drawTableRow(row, layout, regular, false);
+          });
+          y -= 6;
+          return;
+        }
+
         if (block.type === "image") {
           ensureBlock(blockHeight(block));
           page.drawImage(block.png, {
@@ -654,13 +971,16 @@
     const closing = sections.find((section) => section.getAttribute("data-section") === "Havaitut puutteet");
 
     function sectionBlocks(section) {
-      return collectSection(section).map((line) => ({
-        type: "text",
-        text: line,
-        font: regular,
-        size: 10,
-        color: rgb(0.1, 0.12, 0.15),
-      }));
+      return collectSectionContent(section).map((item) => {
+        if (item.type === "table") return item;
+        return {
+          type: "text",
+          text: item.text,
+          font: item.bold ? bold : regular,
+          size: 10,
+          color: rgb(0.1, 0.12, 0.15),
+        };
+      });
     }
 
     sections.forEach((section) => {
@@ -737,8 +1057,8 @@
   }
 
   function clearForm() {
-    form.reset();
     form.querySelectorAll("input, textarea, select").forEach((el) => {
+      if (isBasicInfoField(el)) return;
       if (el.type === "checkbox" || el.type === "radio") el.checked = false;
       else if (el.type !== "button" && el.type !== "submit" && el.type !== "reset") el.value = "";
     });
@@ -755,11 +1075,13 @@
     renderImages();
     renderAttachments();
     clearSignature();
+    prefillKnownFields({ skipCompany: true });
+    saveBasicInfo();
     setStatus("", false);
   }
 
   clearButton.addEventListener("click", () => {
-    const confirmed = window.confirm("Oletko varma, että haluat tyhjentää kaikki kentät?");
+    const confirmed = window.confirm("Oletko varma, että haluat tyhjentää muut kentät? Perustiedot säilyvät.");
     if (!confirmed) return;
     clearForm();
   });
