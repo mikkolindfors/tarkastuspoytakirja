@@ -531,7 +531,7 @@
         if (y - (boxPadY * 2 + lineHeight(titleSize) + 14) < pageBottom) newPage();
         fragmentTop = y;
         y -= boxPadY;
-        const label = continuation
+        const label = continuation && title !== "1. Aistinvarainen tarkastus"
           ? (title.includes("jatkuu") ? title : `${title} (jatkuu)`)
           : title;
         titleLines(label).forEach((line) => {
