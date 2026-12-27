@@ -1,6 +1,7 @@
 (() => {
   const form = document.getElementById("protocol");
   const button = document.getElementById("pdf-button");
+  const clearButton = document.getElementById("clear-button");
   const statusEl = document.getElementById("pdf-status");
   const imageInput = document.getElementById("image-input");
   const imageList = document.getElementById("image-list");
@@ -88,10 +89,13 @@
   }
   signaturePad.addEventListener("pointerup", endSignature);
   signaturePad.addEventListener("pointercancel", endSignature);
-  signatureClear.addEventListener("click", () => {
+  function clearSignature() {
     signatureCtx.clearRect(0, 0, signaturePad.width, signaturePad.height);
     signatureDrawn = false;
-  });
+    signatureDrawing = false;
+  }
+
+  signatureClear.addEventListener("click", clearSignature);
   window.addEventListener("resize", resizeSignaturePad);
   resizeSignaturePad();
   prefillKnownFields();
@@ -731,6 +735,34 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
+
+  function clearForm() {
+    form.reset();
+    form.querySelectorAll("input, textarea, select").forEach((el) => {
+      if (el.type === "checkbox" || el.type === "radio") el.checked = false;
+      else if (el.type !== "button" && el.type !== "submit" && el.type !== "reset") el.value = "";
+    });
+    coverInput.value = "";
+    customerLogoInput.value = "";
+    imageInput.value = "";
+    attachmentInput.value = "";
+    cover = null;
+    customerLogo = null;
+    images.length = 0;
+    attachments.length = 0;
+    renderCover();
+    renderCustomerLogo();
+    renderImages();
+    renderAttachments();
+    clearSignature();
+    setStatus("", false);
+  }
+
+  clearButton.addEventListener("click", () => {
+    const confirmed = window.confirm("Oletko varma, että haluat tyhjentää kaikki kentät?");
+    if (!confirmed) return;
+    clearForm();
+  });
 
   button.addEventListener("click", async () => {
     button.disabled = true;
