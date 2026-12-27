@@ -8,4 +8,4 @@ Avaa `index.html` paikallisen palvelimen kautta, esimerkiksi:
 python3 -m http.server 8000
 ```
 
-**Luo PDF** muodostaa pöytäkirjan selaimessa ja lataa sen koneelle. Täytetyt kentät, yrityksen logo ja lisätyt kuvat tulevat PDF-tiedostoon.
+**Luo PDF** muodostaa pöytäkirjan selaimessa ja lataa sen koneelle. Täytetyt kentät, yrityksen logo, lisätyt kuvat ja niiden nimet tulevat PDF-tiedostoon. Valinnaisen PDF-liitteen sivut lisätään allekirjoituksen jälkeen. Tiedostoja ei lähetetä palvelimelle.
