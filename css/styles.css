@@ -248,7 +248,7 @@ td input {
 }
 
 .image-list button,
-#pdf-attachment-clear {
+.attachment-list button {
   margin-top: 0.35rem;
   width: 100%;
   border: 1px solid var(--line);
@@ -259,14 +259,35 @@ td input {
   cursor: pointer;
 }
 
-#pdf-attachment-clear {
-  width: auto;
-  padding: 0.4rem 0.7rem;
+.attachment-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0 0;
+  display: grid;
+  gap: 0.5rem;
 }
 
-.attachment-name {
-  margin: 0.4rem 0 0;
+.attachment-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  background: #fafcfc;
+}
+
+.attachment-list span {
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.attachment-list button {
+  margin-top: 0;
+  width: auto;
+  flex: 0 0 auto;
+  padding: 0.3rem 0.6rem;
 }
 
 #signature-pad {

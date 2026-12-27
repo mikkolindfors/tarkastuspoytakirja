@@ -327,13 +327,12 @@
     </section>
 
     <section class="card" data-section="Liite">
-      <h2>Liite</h2>
+      <h2>Liitteet</h2>
       <label class="field">
-        <span>Lisää PDF</span>
-        <input id="pdf-attachment-input" type="file" accept="application/pdf,.pdf">
+        <span>Lisää PDF-tiedostoja</span>
+        <input id="pdf-attachment-input" type="file" accept="application/pdf,.pdf" multiple>
       </label>
-      <p id="pdf-attachment-name" class="attachment-name" hidden></p>
-      <button type="button" id="pdf-attachment-clear" hidden>Poista liite</button>
+      <ul id="pdf-attachment-list" class="attachment-list"></ul>
     </section>
 
     <section class="card" data-section="Havaitut puutteet">

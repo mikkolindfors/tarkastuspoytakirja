@@ -6,9 +6,8 @@
   const imageList = document.getElementById("image-list");
   const images = [];
   const attachmentInput = document.getElementById("pdf-attachment-input");
-  const attachmentName = document.getElementById("pdf-attachment-name");
-  const attachmentClear = document.getElementById("pdf-attachment-clear");
-  let attachment = null;
+  const attachmentList = document.getElementById("pdf-attachment-list");
+  const attachments = [];
   const signaturePad = document.getElementById("signature-pad");
   const signatureClear = document.getElementById("signature-clear");
   const signatureCtx = signaturePad.getContext("2d");
@@ -145,11 +144,23 @@
     renderImages();
   });
 
-  function renderAttachment() {
-    const hasAttachment = Boolean(attachment);
-    attachmentName.hidden = !hasAttachment;
-    attachmentClear.hidden = !hasAttachment;
-    attachmentName.textContent = hasAttachment ? attachment.fileName : "";
+  function renderAttachments() {
+    attachmentList.innerHTML = "";
+    attachments.forEach((attachment, index) => {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = attachment.fileName;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Poista";
+      remove.setAttribute("aria-label", `Poista liite ${attachment.fileName}`);
+      remove.addEventListener("click", () => {
+        attachments.splice(index, 1);
+        renderAttachments();
+      });
+      item.append(name, remove);
+      attachmentList.append(item);
+    });
   }
 
   function readAttachment(file) {
@@ -162,29 +173,28 @@
   }
 
   attachmentInput.addEventListener("change", async () => {
-    const file = (attachmentInput.files || [])[0];
+    const files = Array.from(attachmentInput.files || []);
     attachmentInput.value = "";
-    if (!file) return;
-    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-    if (!isPdf) {
-      setStatus("Liitteeksi voi lisätä vain PDF-tiedoston.", true);
-      return;
+    if (!files.length) return;
+    let rejected = false;
+    let failed = false;
+    for (const file of files) {
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      if (!isPdf) {
+        rejected = true;
+        continue;
+      }
+      try {
+        attachments.push({ fileName: file.name, bytes: await readAttachment(file) });
+      } catch (error) {
+        console.error(error);
+        failed = true;
+      }
     }
-    try {
-      attachment = { fileName: file.name, bytes: await readAttachment(file) };
-      renderAttachment();
-      setStatus("", false);
-    } catch (error) {
-      console.error(error);
-      attachment = null;
-      renderAttachment();
-      setStatus("PDF-liitettä ei voitu lukea.", true);
-    }
-  });
-
-  attachmentClear.addEventListener("click", () => {
-    attachment = null;
-    renderAttachment();
+    renderAttachments();
+    if (failed) setStatus("PDF-liitettä ei voitu lukea.", true);
+    else if (rejected) setStatus("Liitteeksi voi lisätä vain PDF-tiedoston.", true);
+    else setStatus("", false);
   });
 
   function fieldValue(el) {
@@ -552,7 +562,7 @@
       }]);
     }
 
-    if (attachment) {
+    for (const attachment of attachments) {
       let attached;
       try {
         attached = await PDFDocument.load(attachment.bytes.slice());
