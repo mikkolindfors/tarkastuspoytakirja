@@ -283,6 +283,31 @@ td input {
   overflow-wrap: anywhere;
 }
 
+.cover-preview {
+  margin-top: 0.6rem;
+  max-width: 320px;
+}
+
+.cover-preview img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+#cover-clear {
+  margin-top: 0.35rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 6px;
+  padding: 0.4rem 0.7rem;
+  font: inherit;
+  cursor: pointer;
+}
+
 .attachment-list button {
   margin-top: 0;
   width: auto;

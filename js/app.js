@@ -5,6 +5,11 @@
   const imageInput = document.getElementById("image-input");
   const imageList = document.getElementById("image-list");
   const images = [];
+  const coverInput = document.getElementById("cover-input");
+  const coverPreview = document.getElementById("cover-preview");
+  const coverImage = document.getElementById("cover-image");
+  const coverClear = document.getElementById("cover-clear");
+  let cover = null;
   const attachmentInput = document.getElementById("pdf-attachment-input");
   const attachmentList = document.getElementById("pdf-attachment-list");
   const attachments = [];
@@ -142,6 +147,38 @@
     }
     imageInput.value = "";
     renderImages();
+  });
+
+  function renderCover() {
+    const hasCover = Boolean(cover);
+    coverPreview.hidden = !hasCover;
+    coverImage.src = hasCover ? cover.dataUrl : "";
+    coverImage.alt = hasCover ? (cover.fileName || "Kansikuva") : "Kansikuva";
+  }
+
+  coverInput.addEventListener("change", async () => {
+    const file = (coverInput.files || [])[0];
+    coverInput.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setStatus("Kansikuvaksi voi lisätä vain kuvan.", true);
+      return;
+    }
+    try {
+      cover = { fileName: file.name, dataUrl: await readFile(file) };
+      renderCover();
+      setStatus("", false);
+    } catch (error) {
+      console.error(error);
+      cover = null;
+      renderCover();
+      setStatus("Kansikuvaa ei voitu lukea.", true);
+    }
+  });
+
+  coverClear.addEventListener("click", () => {
+    cover = null;
+    renderCover();
   });
 
   function renderAttachments() {
@@ -326,8 +363,27 @@
     const pageBottom = margin;
     const pageTop = pageSize[1] - margin;
     const borderColor = rgb(0.12, 0.38, 0.36);
-    let page = pdf.addPage(pageSize);
+    let page = null;
     let y = pageTop;
+
+    if (cover) {
+      const coverPage = pdf.addPage(pageSize);
+      const coverPng = await pdf.embedPng(await pngBytesFromSrc(cover.dataUrl));
+      const coverMargin = 28;
+      const maxCoverWidth = pageSize[0] - coverMargin * 2;
+      const maxCoverHeight = pageSize[1] - coverMargin * 2;
+      const coverScale = Math.min(maxCoverWidth / coverPng.width, maxCoverHeight / coverPng.height);
+      const coverWidth = coverPng.width * coverScale;
+      const coverHeight = coverPng.height * coverScale;
+      coverPage.drawImage(coverPng, {
+        x: (pageSize[0] - coverWidth) / 2,
+        y: (pageSize[1] - coverHeight) / 2,
+        width: coverWidth,
+        height: coverHeight,
+      });
+    }
+
+    page = pdf.addPage(pageSize);
 
     function newPage() {
       page = pdf.addPage(pageSize);
@@ -518,7 +574,7 @@
 
     sections.forEach((section) => {
       const title = section.getAttribute("data-section");
-      if (title === "Kuvat" || title === "Liite" || title === "Havaitut puutteet" || title === "Allekirjoitus") return;
+      if (title === "Kansikuva" || title === "Kuvat" || title === "Liite" || title === "Havaitut puutteet" || title === "Allekirjoitus") return;
       drawBoxedSection(title, sectionBlocks(section));
     });
 
