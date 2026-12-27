@@ -124,8 +124,26 @@
   function wrapText(text, font, size, maxWidth) {
     const paragraphs = String(text).split(/\n/);
     const lines = [];
+
+    function breakLongWord(word) {
+      if (font.widthOfTextAtSize(word, size) <= maxWidth) return [word];
+      const parts = [];
+      let current = "";
+      for (const char of word) {
+        const next = current + char;
+        if (current && font.widthOfTextAtSize(next, size) > maxWidth) {
+          parts.push(current);
+          current = char;
+        } else {
+          current = next;
+        }
+      }
+      if (current) parts.push(current);
+      return parts;
+    }
+
     paragraphs.forEach((paragraph) => {
-      const words = paragraph.split(/\s+/).filter(Boolean);
+      const words = paragraph.split(/\s+/).filter(Boolean).flatMap(breakLongWord);
       if (!words.length) {
         lines.push("");
         return;
@@ -155,25 +173,172 @@
     const pageSize = [595.28, 841.89];
     const margin = 42;
     const maxWidth = pageSize[0] - margin * 2;
+    const boxPadX = 8;
+    const boxPadY = 8;
+    const boxGap = 10;
+    const innerWidth = maxWidth - boxPadX * 2;
+    const pageBottom = margin;
+    const pageTop = pageSize[1] - margin;
+    const borderColor = rgb(0.12, 0.38, 0.36);
     let page = pdf.addPage(pageSize);
-    let y = pageSize[1] - margin;
+    let y = pageTop;
 
     function newPage() {
       page = pdf.addPage(pageSize);
-      y = pageSize[1] - margin;
+      y = pageTop;
     }
 
-    function ensure(height) {
-      if (y - height < margin) newPage();
-    }
-
-    function drawLines(text, font, size, color) {
+    function drawHeaderLines(text, font, size, color) {
       const lines = wrapText(text, font, size, maxWidth);
       lines.forEach((line) => {
-        ensure(size + 4);
+        if (y - (size + 4) < pageBottom) newPage();
         page.drawText(line, { x: margin, y: y - size, size, font, color });
         y -= size + 4;
       });
+    }
+
+    function lineHeight(size) {
+      return size + 4;
+    }
+
+    function blockHeight(block) {
+      if (block.type === "image") {
+        const captionHeight = block.caption
+          ? wrapText(block.caption, regular, 9, innerWidth).length * lineHeight(9)
+          : 0;
+        return captionHeight + block.height + 8;
+      }
+      return wrapText(block.text, block.font, block.size, innerWidth).length * lineHeight(block.size);
+    }
+
+    function drawBoxedSection(title, blocks) {
+      if (!blocks.length) return;
+
+      const titleSize = 12;
+      const titleColor = rgb(0.08, 0.35, 0.33);
+      const usableHeight = pageTop - pageBottom;
+
+      function titleLines(label) {
+        return wrapText(label, bold, titleSize, innerWidth);
+      }
+
+      function fragmentHeight(label, fragmentBlocks) {
+        let height = boxPadY * 2 + titleLines(label).length * lineHeight(titleSize) + 4;
+        fragmentBlocks.forEach((block) => {
+          height += blockHeight(block);
+        });
+        return height;
+      }
+
+      const fullHeight = fragmentHeight(title, blocks);
+      if (fullHeight <= usableHeight && y - fullHeight < pageBottom) newPage();
+      if (fullHeight > usableHeight && y - 150 < pageBottom) newPage();
+
+      let continuation = false;
+      let fragmentTop = y;
+      let open = false;
+
+      function openFragment() {
+        if (y - (boxPadY * 2 + lineHeight(titleSize) + 14) < pageBottom) newPage();
+        fragmentTop = y;
+        y -= boxPadY;
+        const label = continuation
+          ? (title.includes("jatkuu") ? title : `${title} (jatkuu)`)
+          : title;
+        titleLines(label).forEach((line) => {
+          page.drawText(line, {
+            x: margin + boxPadX,
+            y: y - titleSize,
+            size: titleSize,
+            font: bold,
+            color: titleColor,
+          });
+          y -= lineHeight(titleSize);
+        });
+        y -= 4;
+        open = true;
+      }
+
+      function closeFragment() {
+        if (!open) return;
+        const bottom = y - boxPadY;
+        page.drawRectangle({
+          x: margin,
+          y: bottom,
+          width: maxWidth,
+          height: fragmentTop - bottom,
+          borderColor,
+          borderWidth: 1.25,
+        });
+        y = bottom - boxGap;
+        open = false;
+      }
+
+      function ensureBlock(height) {
+        const needed = height + boxPadY;
+        if (y - needed >= pageBottom) return;
+        closeFragment();
+        continuation = true;
+        newPage();
+        openFragment();
+      }
+
+      function rowKey(block) {
+        if (!block || block.type !== "text") return "";
+        const match = block.text.match(/rivi (\d+)/);
+        return match ? match[0] + ":" + (block.text.includes("oikea") ? "oikea" : "vasen") : "";
+      }
+
+      openFragment();
+      blocks.forEach((block, blockIndex) => {
+        const key = rowKey(block);
+        if (key && rowKey(blocks[blockIndex - 1]) !== key) {
+          let groupHeight = 0;
+          for (let i = blockIndex; i < blocks.length && rowKey(blocks[i]) === key; i += 1) {
+            groupHeight += blockHeight(blocks[i]);
+          }
+          if (groupHeight + boxPadY < usableHeight) ensureBlock(groupHeight);
+        }
+        if (block.type === "image") {
+          ensureBlock(blockHeight(block));
+          if (block.caption) {
+            wrapText(block.caption, regular, 9, innerWidth).forEach((line) => {
+              page.drawText(line, {
+                x: margin + boxPadX,
+                y: y - 9,
+                size: 9,
+                font: regular,
+                color: rgb(0.3, 0.35, 0.4),
+              });
+              y -= lineHeight(9);
+            });
+          }
+          page.drawImage(block.png, {
+            x: margin + boxPadX,
+            y: y - block.height,
+            width: block.width,
+            height: block.height,
+          });
+          y -= block.height + 8;
+          return;
+        }
+
+        const lines = wrapText(block.text, block.font, block.size, innerWidth);
+        lines.forEach((line, index) => {
+          const remaining = (lines.length - index) * lineHeight(block.size);
+          const keepTogether = index === 0 ? Math.min(remaining, lineHeight(block.size) * 2) : lineHeight(block.size);
+          ensureBlock(keepTogether);
+          page.drawText(line, {
+            x: margin + boxPadX,
+            y: y - block.size,
+            size: block.size,
+            font: block.font,
+            color: block.color,
+          });
+          y -= lineHeight(block.size);
+        });
+      });
+      closeFragment();
     }
 
     const logoWidth = 210;
@@ -186,48 +351,52 @@
     });
     y -= logoHeight + 16;
 
-    drawLines("Käyttöönottotarkastuspöytäkirja", bold, 16, rgb(0.1, 0.14, 0.18));
-    drawLines("ST 51.21.05", regular, 10, rgb(0.3, 0.35, 0.4));
+    drawHeaderLines("Käyttöönottotarkastuspöytäkirja", bold, 16, rgb(0.1, 0.14, 0.18));
+    drawHeaderLines("ST 51.21.05", regular, 10, rgb(0.3, 0.35, 0.4));
     y -= 8;
 
     const sections = Array.from(form.querySelectorAll("section[data-section]"));
     const closing = sections.find((section) => section.getAttribute("data-section") === "Havaitut puutteet");
 
-    function drawSection(section) {
-      const title = section.getAttribute("data-section");
-      const lines = collectSection(section);
-      if (!lines.length) return;
-      y -= 6;
-      drawLines(title, bold, 12, rgb(0.08, 0.35, 0.33));
-      lines.forEach((line) => drawLines(line, regular, 10, rgb(0.1, 0.12, 0.15)));
+    function sectionBlocks(section) {
+      return collectSection(section).map((line) => ({
+        type: "text",
+        text: line,
+        font: regular,
+        size: 10,
+        color: rgb(0.1, 0.12, 0.15),
+      }));
     }
 
     sections.forEach((section) => {
       const title = section.getAttribute("data-section");
       if (title === "Kuvat" || title === "Havaitut puutteet") return;
-      drawSection(section);
+      drawBoxedSection(title, sectionBlocks(section));
     });
 
     if (images.length) {
-      y -= 8;
-      drawLines("Kuvat", bold, 12, rgb(0.08, 0.35, 0.33));
+      const imageBlocks = [];
       for (const image of images) {
         const png = await pdf.embedPng(await pngBytesFromSrc(image.dataUrl));
-        const maxImgWidth = maxWidth;
-        const maxImgHeight = 320;
+        const maxImgWidth = innerWidth;
+        const maxImgHeight = 300;
         let width = png.width;
         let height = png.height;
         const scale = Math.min(maxImgWidth / width, maxImgHeight / height, 1);
         width *= scale;
         height *= scale;
-        ensure(height + 18);
-        if (image.name) drawLines(image.name, regular, 9, rgb(0.3, 0.35, 0.4));
-        page.drawImage(png, { x: margin, y: y - height, width, height });
-        y -= height + 12;
+        imageBlocks.push({
+          type: "image",
+          png,
+          width,
+          height,
+          caption: image.name || "",
+        });
       }
+      drawBoxedSection("Kuvat", imageBlocks);
     }
 
-    if (closing) drawSection(closing);
+    if (closing) drawBoxedSection("Havaitut puutteet", sectionBlocks(closing));
 
     const number = (form.elements.poytakirjan_nro.value || "").trim();
     const filename = number
