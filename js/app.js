@@ -10,6 +10,11 @@
   const coverImage = document.getElementById("cover-image");
   const coverClear = document.getElementById("cover-clear");
   let cover = null;
+  const customerLogoInput = document.getElementById("customer-logo-input");
+  const customerLogoPreview = document.getElementById("customer-logo-preview");
+  const customerLogoImage = document.getElementById("customer-logo-image");
+  const customerLogoClear = document.getElementById("customer-logo-clear");
+  let customerLogo = null;
   const attachmentInput = document.getElementById("pdf-attachment-input");
   const attachmentList = document.getElementById("pdf-attachment-list");
   const attachments = [];
@@ -179,6 +184,38 @@
   coverClear.addEventListener("click", () => {
     cover = null;
     renderCover();
+  });
+
+  function renderCustomerLogo() {
+    const hasLogo = Boolean(customerLogo);
+    customerLogoPreview.hidden = !hasLogo;
+    customerLogoImage.src = hasLogo ? customerLogo.dataUrl : "";
+    customerLogoImage.alt = hasLogo ? (customerLogo.fileName || "Asiakkaan logo") : "Asiakkaan logo";
+  }
+
+  customerLogoInput.addEventListener("change", async () => {
+    const file = (customerLogoInput.files || [])[0];
+    customerLogoInput.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setStatus("Asiakkaan logoksi voi lisätä vain kuvan.", true);
+      return;
+    }
+    try {
+      customerLogo = { fileName: file.name, dataUrl: await readFile(file) };
+      renderCustomerLogo();
+      setStatus("", false);
+    } catch (error) {
+      console.error(error);
+      customerLogo = null;
+      renderCustomerLogo();
+      setStatus("Asiakkaan logoa ei voitu lukea.", true);
+    }
+  });
+
+  customerLogoClear.addEventListener("click", () => {
+    customerLogo = null;
+    renderCustomerLogo();
   });
 
   function renderAttachments() {
@@ -366,9 +403,8 @@
     let page = null;
     let y = pageTop;
 
-    if (cover) {
+    if (cover || customerLogo) {
       const coverPage = pdf.addPage(pageSize);
-      const coverPng = await pdf.embedPng(await pngBytesFromSrc(cover.dataUrl));
       const coverMargin = 36;
       const coverLogoWidth = 220;
       const coverLogoHeight = coverLogoWidth * (logo.height / logo.width);
@@ -403,17 +439,35 @@
         });
         coverY -= 8;
       }
-      const maxCoverWidth = pageSize[0] - coverMargin * 2;
-      const maxCoverHeight = coverY - coverMargin;
-      const coverScale = Math.min(maxCoverWidth / coverPng.width, maxCoverHeight / coverPng.height);
-      const coverWidth = coverPng.width * coverScale;
-      const coverHeight = coverPng.height * coverScale;
-      coverPage.drawImage(coverPng, {
-        x: (pageSize[0] - coverWidth) / 2,
-        y: coverMargin + Math.max(0, (maxCoverHeight - coverHeight) / 2),
-        width: coverWidth,
-        height: coverHeight,
-      });
+      const customerReserve = customerLogo ? 92 : 0;
+      if (cover) {
+        const coverPng = await pdf.embedPng(await pngBytesFromSrc(cover.dataUrl));
+        const maxCoverWidth = pageSize[0] - coverMargin * 2;
+        const maxCoverHeight = coverY - coverMargin - customerReserve;
+        const coverScale = Math.min(maxCoverWidth / coverPng.width, maxCoverHeight / coverPng.height);
+        const coverWidth = coverPng.width * coverScale;
+        const coverHeight = coverPng.height * coverScale;
+        coverPage.drawImage(coverPng, {
+          x: (pageSize[0] - coverWidth) / 2,
+          y: coverMargin + customerReserve + Math.max(0, (maxCoverHeight - coverHeight) / 2),
+          width: coverWidth,
+          height: coverHeight,
+        });
+      }
+      if (customerLogo) {
+        const customerPng = await pdf.embedPng(await pngBytesFromSrc(customerLogo.dataUrl));
+        const maxCustomerWidth = 150;
+        const maxCustomerHeight = 72;
+        const customerScale = Math.min(maxCustomerWidth / customerPng.width, maxCustomerHeight / customerPng.height, 1);
+        const customerWidth = customerPng.width * customerScale;
+        const customerHeight = customerPng.height * customerScale;
+        coverPage.drawImage(customerPng, {
+          x: pageSize[0] - coverMargin - customerWidth,
+          y: coverMargin,
+          width: customerWidth,
+          height: customerHeight,
+        });
+      }
     }
 
     page = pdf.addPage(pageSize);

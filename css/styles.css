@@ -298,7 +298,8 @@ td input {
   border-radius: 8px;
 }
 
-#cover-clear {
+#cover-clear,
+#customer-logo-clear {
   margin-top: 0.35rem;
   border: 1px solid var(--line);
   background: #fff;
