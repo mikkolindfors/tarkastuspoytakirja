@@ -18,6 +18,18 @@
   <p id="pdf-status" class="status" role="status" hidden></p>
 
   <form id="protocol" autocomplete="off">
+    <section class="card" data-section="Kansikuva">
+      <h2>Kansikuva</h2>
+      <label class="field">
+        <span>Lisää kansikuva</span>
+        <input id="cover-input" type="file" accept="image/*">
+      </label>
+      <div id="cover-preview" class="cover-preview" hidden>
+        <img id="cover-image" alt="Kansikuva">
+        <button type="button" id="cover-clear">Poista kansikuva</button>
+      </div>
+    </section>
+
     <section class="card" data-section="Lisätietoja">
       <h2>Lisätietoja</h2>
       <label class="field"><span>Lisätietoja</span><textarea id="lisatietoja_alku" name="lisatietoja_alku" rows="3" ></textarea></label>
