@@ -1,1 +1,11 @@
-# tarkastuspoytakirja
+# Tarkastuspöytäkirja
+
+Selainpohjainen käyttöönottotarkastuspöytäkirja. Kaikki kentät ovat vapaaehtoisia. Lomake toimii staattisena sivuna, eikä tietoja lähetetä palvelimelle.
+
+Avaa `index.html` paikallisen palvelimen kautta, esimerkiksi:
+
+```bash
+python3 -m http.server 8000
+```
+
+**Luo PDF** muodostaa pöytäkirjan selaimessa ja lataa sen koneelle. Täytetyt kentät, yrityksen logo ja lisätyt kuvat tulevat PDF-tiedostoon.
