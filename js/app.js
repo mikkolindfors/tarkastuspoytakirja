@@ -354,49 +354,120 @@
     return "";
   }
 
-  function textBlock(text, bold) {
-    return { type: "text", text, bold: Boolean(bold) };
+  const PDF_LABELS = {
+    tyyppi_mika: "Muu, mikä?",
+  };
+
+  function cleanLabel(label) {
+    return String(label || "").replace(/\s+/g, " ").trim().replace(/:+$/, "");
   }
 
-  function filledTable(headers, rows) {
+  function labelOf(name) {
+    const el = form.elements[name];
+    return el ? cleanLabel(fieldLabel(el)) : "";
+  }
+
+  function textBlock(text, indent) {
+    return { type: "text", text, indent: indent || 0 };
+  }
+
+  function headingBlock(text, indent) {
+    return { type: "heading", text: cleanLabel(text), indent: indent || 0 };
+  }
+
+  function checkBlock(text, indent, options) {
+    const opts = options || {};
+    return {
+      type: "check",
+      text,
+      indent: indent || 0,
+      checked: opts.checked !== false,
+      bold: Boolean(opts.bold),
+    };
+  }
+
+  function fieldBlock(label, value, indent) {
+    return { type: "field", label: cleanLabel(label), value, indent: indent || 0 };
+  }
+
+  function filledTable(headers, rows, options) {
     const kept = rows.filter((row) => row.some((cell) => cell));
     if (!kept.length) return null;
-    return { type: "table", headers, rows: kept };
+    return { type: "table", headers, rows: kept, ...(options || {}) };
+  }
+
+  function pushCheck(blocks, name, indent) {
+    if (namedValue(name)) blocks.push(checkBlock(labelOf(name), indent));
+  }
+
+  function pushField(blocks, name, indent) {
+    const value = namedValue(name);
+    if (value) blocks.push(fieldBlock(labelOf(name), value, indent));
+  }
+
+  /* Fields that share a label inside one grid (e.g. three "Liite" boxes) get the
+     preceding field's label as a prefix so each value says what it belongs to. */
+  function disambiguatedLabel(node, label) {
+    const grid = node.closest(".grid");
+    if (!grid || !label) return label;
+    const fields = Array.from(grid.querySelectorAll("input, textarea"));
+    const labels = fields.map((field) => cleanLabel(fieldLabel(field)));
+    if (labels.filter((other) => other === label).length < 2) return label;
+    for (let i = fields.indexOf(node) - 1; i >= 0; i -= 1) {
+      if (labels[i] && labels[i] !== label) return `${labels[i]} – ${label}`;
+    }
+    return label;
   }
 
   function collectGeneric(section) {
     const blocks = [];
-    let heading = "";
-    let headingPrinted = false;
-    let itemTitle = "";
-    let itemPrinted = false;
+    const sectionTitle = cleanLabel(section.getAttribute("data-section"));
+    let item = null;
+    let heading = null;
+
+    const push = (block) => {
+      if (item && !item.printed) {
+        blocks.push(headingBlock(item.text));
+        item.printed = true;
+      }
+      if (heading && !heading.printed) {
+        blocks.push(headingBlock(heading.text, item ? 1 : 0));
+        heading.printed = true;
+      }
+      block.indent = item || heading ? 1 : 0;
+      blocks.push(block);
+    };
+
     const walk = (node) => {
       if (node.nodeType !== 1) return;
-      if (node.matches("h3")) {
-        heading = node.textContent.trim();
-        headingPrinted = false;
+      if (node.matches(".item")) {
+        const title = node.querySelector(".item-title");
+        item = { text: title ? title.textContent.replace(/\s+/g, " ").trim() : "", printed: false };
+        heading = null;
+        Array.from(node.children).forEach(walk);
+        item = null;
+        heading = null;
+        return;
       }
-      if (node.matches(".item-title")) {
-        itemTitle = node.textContent.replace(/\s+/g, " ").trim();
-        itemPrinted = false;
+      if (node.matches("h3")) {
+        heading = { text: node.textContent.trim(), printed: false };
+        return;
+      }
+      if (node.matches("p:not(.hint):not(.item-title)") && node.nextElementSibling && node.nextElementSibling.matches(".checks")) {
+        heading = { text: node.textContent.trim(), printed: false };
+        return;
       }
       if (node.matches("input, textarea")) {
         if (node.type === "file" || node.type === "button") return;
         const value = fieldValue(node);
         if (!value) return;
-        const inItem = Boolean(node.closest(".item"));
-        if (inItem) {
-          if (itemTitle && !itemPrinted) {
-            blocks.push(textBlock(itemTitle, true));
-            itemPrinted = true;
-          }
-        } else if (heading && !headingPrinted) {
-          blocks.push(textBlock(heading, true));
-          headingPrinted = true;
+        if (node.type === "checkbox") {
+          push(checkBlock(cleanLabel(fieldLabel(node)) || "Valittu"));
+          return;
         }
-        const label = fieldLabel(node);
-        if (node.type === "checkbox") blocks.push(textBlock(label || "Valittu"));
-        else blocks.push(textBlock(label ? `${label}: ${value}` : value));
+        const label = disambiguatedLabel(node, cleanLabel(PDF_LABELS[node.name] || fieldLabel(node)));
+        if (!label || label === sectionTitle) push(textBlock(value));
+        else push(fieldBlock(label, value));
         return;
       }
       Array.from(node.children).forEach(walk);
@@ -407,19 +478,14 @@
 
   function collectContinuity() {
     const blocks = [];
-    if (namedValue("jatkuvuus_todettu")) {
-      blocks.push(textBlock("Todettu kaikista laitteista ja pistorasioista"));
-    }
+    pushCheck(blocks, "jatkuvuus_todettu");
     const table = filledTable(
       ["Suurin resistanssi", "Ω, ryhmässä / kohde"],
       [[namedValue("jatkuvuus_resistanssi"), namedValue("jatkuvuus_ryhma")]]
     );
     if (table) blocks.push(table);
-    if (namedValue("jatkuvuus_vaatimukset")) {
-      blocks.push(textBlock("Jatkuvuus todettu vaatimusten mukaiseksi"));
-    }
-    const attachments = namedValue("jatkuvuus_liitteet");
-    if (attachments) blocks.push(textBlock(`Liitteet: ${attachments}`));
+    pushCheck(blocks, "jatkuvuus_vaatimukset");
+    pushField(blocks, "jatkuvuus_liitteet");
     return blocks;
   }
 
@@ -438,18 +504,15 @@
 
   function collectInsulation() {
     const blocks = [];
-    const headers = ["Kohde", "Ryhmä nro", "Re/MΩ", "Huom"];
-    const left = filledTable(headers, insulationRows("eristys_a"));
-    const right = filledTable(headers, insulationRows("eristys_b"));
-    if (left) blocks.push(left);
-    if (right) blocks.push(right);
-    if (namedValue("eristys_vaatimukset")) {
-      blocks.push(textBlock("Eristysresistanssit todettu vaatimusten mukaisiksi"));
-    }
-    const special = namedValue("eristys_erikois");
-    if (special) blocks.push(textBlock(`Erikoistoimenpiteet mittausten suorittamisessa: ${special}`));
-    const attachments = namedValue("eristys_liitteet");
-    if (attachments) blocks.push(textBlock(`Liitteet: ${attachments}`));
+    const table = filledTable(
+      ["Kohde", "Ryhmä nro", "Re/MΩ", "Huom"],
+      [...insulationRows("eristys_a"), ...insulationRows("eristys_b")],
+      { widths: [2.2, 1, 1, 2] }
+    );
+    if (table) blocks.push(table);
+    pushCheck(blocks, "eristys_vaatimukset");
+    pushField(blocks, "eristys_erikois");
+    pushField(blocks, "eristys_liitteet");
     return blocks;
   }
 
@@ -477,39 +540,32 @@
     if (supplyData.some((row) => row.some((cell) => cell))) {
       blocks.push({
         type: "table",
-        headers: ["", "", "Ik/A", "Zk/Ω", "Suojalaite", "In/A"],
+        headers: ["", "", "Ik/A", "Zk/Ω", "Suojalaite", "In/A (suojalaitteet)"],
         rows: [
           ["Keskus", ...supplyData[0]],
           ["Epäedullisin piste (0,4 s)", ...supplyData[1]],
           ["Epäedullisin piste (5,0 s)", ...supplyData[2]],
         ],
+        widths: [2.4, 1, 1, 1, 1.3, 1.6],
+        rowHeaders: true,
       });
     }
-    if (namedValue("syotto_mitattu")) {
-      blocks.push(textBlock("Oikosulkuvirta- ja silmukkaimpedanssiarvot saatu mittaamalla"));
-    }
-    if (namedValue("syotto_laskettu")) {
-      blocks.push(textBlock("Oikosulkuvirta- ja silmukkaimpedanssiarvot saatu laskemalla"));
-    }
-    if (namedValue("syotto_vaatimukset")) {
-      blocks.push(textBlock("Saadut arvot ovat standardin vaatimusten mukaiset"));
-    }
-    const supplyAttachments = namedValue("syotto_liitteet");
-    if (supplyAttachments) blocks.push(textBlock(`Liitteet: ${supplyAttachments}`));
+    pushCheck(blocks, "syotto_mitattu");
+    pushCheck(blocks, "syotto_laskettu");
+    pushCheck(blocks, "syotto_vaatimukset");
+    pushField(blocks, "syotto_liitteet");
 
-    const rcdHeaders = ["Tyyppi ja käyttötarkoitus", "Ryhmä nro", "t/ms", "IΔn", "Painiketestaus"];
-    const left = filledTable(rcdHeaders, rcdRows("vika_a"));
-    const right = filledTable(rcdHeaders, rcdRows("vika_b"));
-    if (left || right || namedValue("vika_vaatimukset") || namedValue("vika_liitteet")) {
-      blocks.push(textBlock("Vikavirtasuojat", true));
+    const rcd = filledTable(
+      ["Tyyppi ja käyttötarkoitus", "Ryhmä nro", "t/ms", "IΔn", "Painiketestaus"],
+      [...rcdRows("vika_a"), ...rcdRows("vika_b")],
+      { widths: [2.2, 1, 0.9, 0.9, 1.3] }
+    );
+    if (rcd || namedValue("vika_vaatimukset") || namedValue("vika_liitteet")) {
+      blocks.push(headingBlock("Vikavirtasuojat"));
     }
-    if (left) blocks.push(left);
-    if (right) blocks.push(right);
-    if (namedValue("vika_vaatimukset")) {
-      blocks.push(textBlock("Toiminnat todettu standardien vaatimusten mukaisiksi"));
-    }
-    const rcdAttachments = namedValue("vika_liitteet");
-    if (rcdAttachments) blocks.push(textBlock(`Liitteet: ${rcdAttachments}`));
+    if (rcd) blocks.push(rcd);
+    pushCheck(blocks, "vika_vaatimukset");
+    pushField(blocks, "vika_liitteet");
     return blocks;
   }
 
@@ -525,10 +581,70 @@
       else if (first || second) sentence += `: ${first || second}`;
       blocks.push(textBlock(sentence));
     }
-    if (extra) blocks.push(textBlock(`muuta, mitä?: ${extra}`));
-    if (confirmed) {
-      blocks.push(textBlock("Kohde on todettu edellä mainittujen standardien vaatimusten mukaisesti toteutetuksi"));
+    if (extra) blocks.push(fieldBlock("muuta, mitä?", extra));
+    pushCheck(blocks, "standardi_todettu");
+    return blocks;
+  }
+
+  /* The form has two identical columns (Päiväys + Allekirjoitus) for up to two
+     inspectors; print them per inspector so the dates are not ambiguous. */
+  function collectInspectors() {
+    const blocks = [];
+    [1, 2].forEach((n) => {
+      const group = [];
+      pushField(group, `tekija${n}_pvm`, 1);
+      pushField(group, `tekija${n}_nimi`, 1);
+      if (!group.length) return;
+      blocks.push(headingBlock(`Tarkastuksen tekijä ${n}`), ...group);
+    });
+    pushField(blocks, "mittalaitteet");
+    return blocks;
+  }
+
+  function trainingDate() {
+    const day = namedValue("opastus_pv");
+    const month = namedValue("opastus_kk");
+    const year = namedValue("opastus_vv");
+    if (!day && !month && !year) return "";
+    const fullYear = year && year.length <= 2 ? `20${year.padStart(2, "0")}` : year;
+    return `${day}.${month}.${fullYear}`;
+  }
+
+  function collectHandover(section) {
+    const blocks = [];
+    const leads = Array.from(section.querySelectorAll(":scope > p")).map((p) => cleanLabel(p.textContent));
+
+    const notice = [];
+    pushCheck(notice, "luovutus_verkko", 1);
+    pushCheck(notice, "luovutus_tukes", 1);
+    pushField(notice, "luovutus_verkkoyhtio", 1);
+    if (notice.length) blocks.push(headingBlock(leads[0]), ...notice);
+
+    const group = (lead, checkName, contents) => {
+      const checked = Boolean(namedValue(checkName));
+      if (!checked && !contents.length) return;
+      blocks.push(checkBlock(lead, 0, { checked, bold: true }), ...contents);
+    };
+
+    const training = [];
+    const date = trainingDate();
+    if (date) {
+      const dateLabel = section.querySelector(".date-row > span");
+      training.push(fieldBlock(dateLabel ? dateLabel.textContent : "pvm", date, 1));
     }
+    group(leads[1], "luovutus_opastus", training);
+
+    const handedOver = [];
+    pushField(handedOver, "luovutus_liitteet", 1);
+    group(leads[2], "luovutus_poytakirja", handedOver);
+
+    const drawings = [];
+    pushField(drawings, "luovutus_luettelo", 1);
+    group(leads[3], "luovutus_piirustukset", drawings);
+
+    pushField(blocks, "luovutus_lisatietoja");
+    pushField(blocks, "luovutus_pvm");
+    pushField(blocks, "luovutus_nimi");
     return blocks;
   }
 
@@ -538,6 +654,8 @@
     if (title.startsWith("3. ")) return collectInsulation();
     if (title.startsWith("4. ")) return collectDisconnection();
     if (title.startsWith("10. ")) return collectStandards();
+    if (title.startsWith("12. ")) return collectInspectors();
+    if (title.startsWith("13. ")) return collectHandover(section);
     return collectGeneric(section);
   }
 
@@ -618,18 +736,50 @@
     const bold = await pdf.embedFont(await bytesFromUrl("fonts/LiberationSans-Bold.ttf"), { subset: true });
     const logo = await pdf.embedPng(await pngBytesFromSrc("assets/topservice-sahkopalvelu-logo.png"));
 
+    const companyName = "Top Service Sähköpalvelu";
+    const documentTitle = "Käyttöönottotarkastuspöytäkirja";
+    const formCode = "ST 51.21.05";
+    const protocolNumber = (form.elements.poytakirjan_nro.value || "").trim();
+    const siteName = (form.elements.kohteen_nimi.value || "").trim();
+
+    const colors = {
+      ink: rgb(0.11, 0.13, 0.16),
+      muted: rgb(0.4, 0.45, 0.5),
+      accent: rgb(0.06, 0.36, 0.34),
+      band: rgb(0.925, 0.957, 0.953),
+      rule: rgb(0.78, 0.84, 0.84),
+      hairline: rgb(0.88, 0.91, 0.91),
+      zebra: rgb(0.975, 0.98, 0.98),
+      white: rgb(1, 1, 1),
+    };
+
     const pageSize = [595.28, 841.89];
     const margin = 42;
     const maxWidth = pageSize[0] - margin * 2;
-    const boxPadX = 8;
+    const headerLogoHeight = 26;
+    const headerRuleY = pageSize[1] - 28 - headerLogoHeight - 9;
+    const footerRuleY = 40;
+    const contentTop = headerRuleY - 16;
+    const contentBottom = footerRuleY + 14;
+
+    const bodySize = 9.5;
+    const labelSize = 8.5;
+    const titleSize = 11;
+    const boxPadX = 10;
     const boxPadY = 8;
-    const boxGap = 10;
+    const boxGap = 12;
+    const indentStep = 12;
+    const labelColumn = 165;
+    const checkGutter = 14;
     const innerWidth = maxWidth - boxPadX * 2;
-    const pageBottom = margin;
-    const pageTop = pageSize[1] - margin;
-    const borderColor = rgb(0.12, 0.38, 0.36);
+
+    function lineHeight(size) {
+      return Math.round(size * 1.42 * 10) / 10;
+    }
+
+    const protocolPages = [];
     let page = null;
-    let y = pageTop;
+    let y = contentTop;
 
     if (cover || customerLogo) {
       const coverPage = pdf.addPage(pageSize);
@@ -644,16 +794,14 @@
         height: coverLogoHeight,
       });
       coverY -= coverLogoHeight + 14;
-      const companyName = "Top Service Sähköpalvelu";
       coverPage.drawText(companyName, {
         x: coverMargin,
         y: coverY - 16,
         size: 16,
         font: bold,
-        color: rgb(0.08, 0.28, 0.32),
+        color: colors.accent,
       });
       coverY -= 28;
-      const siteName = (form.elements.kohteen_nimi.value || "").trim();
       if (siteName) {
         wrapText(siteName, regular, 13, pageSize[0] - coverMargin * 2).forEach((line) => {
           coverPage.drawText(line, {
@@ -661,7 +809,7 @@
             y: coverY - 13,
             size: 13,
             font: regular,
-            color: rgb(0.1, 0.14, 0.18),
+            color: colors.ink,
           });
           coverY -= 18;
         });
@@ -698,98 +846,171 @@
       }
     }
 
-    page = pdf.addPage(pageSize);
-
     function newPage() {
       page = pdf.addPage(pageSize);
-      y = pageTop;
+      protocolPages.push(page);
+      y = contentTop;
     }
 
-    function drawHeaderLines(text, font, size, color) {
-      const lines = wrapText(text, font, size, maxWidth);
-      lines.forEach((line) => {
-        if (y - (size + 4) < pageBottom) newPage();
-        page.drawText(line, { x: margin, y: y - size, size, font, color });
-        y -= size + 4;
+    function fitText(text, font, size, width) {
+      if (font.widthOfTextAtSize(text, size) <= width) return text;
+      let shortened = text;
+      while (shortened.length > 1 && font.widthOfTextAtSize(`${shortened}…`, size) > width) {
+        shortened = shortened.slice(0, -1);
+      }
+      return `${shortened.trimEnd()}…`;
+    }
+
+    function drawRunningHeader(target) {
+      const logoWidth = headerLogoHeight * (logo.width / logo.height);
+      target.drawImage(logo, {
+        x: margin,
+        y: headerRuleY + 9,
+        width: logoWidth,
+        height: headerLogoHeight,
+      });
+      const right = margin + maxWidth;
+      const titleWidth = bold.widthOfTextAtSize(documentTitle, 9.5);
+      target.drawText(documentTitle, {
+        x: right - titleWidth,
+        y: headerRuleY + 9 + headerLogoHeight - 11,
+        size: 9.5,
+        font: bold,
+        color: colors.ink,
+      });
+      const meta = protocolNumber ? `${formCode}  ·  Pöytäkirjan nro ${protocolNumber}` : formCode;
+      const metaText = fitText(meta, regular, 8, maxWidth - logoWidth - 24);
+      target.drawText(metaText, {
+        x: right - regular.widthOfTextAtSize(metaText, 8),
+        y: headerRuleY + 12,
+        size: 8,
+        font: regular,
+        color: colors.muted,
+      });
+      target.drawLine({
+        start: { x: margin, y: headerRuleY },
+        end: { x: right, y: headerRuleY },
+        thickness: 0.8,
+        color: colors.accent,
       });
     }
 
-    function lineHeight(size) {
-      return size + 4;
+    function drawRunningFooter(target, number, total) {
+      const right = margin + maxWidth;
+      target.drawLine({
+        start: { x: margin, y: footerRuleY },
+        end: { x: right, y: footerRuleY },
+        thickness: 0.5,
+        color: colors.rule,
+      });
+      const pageLabel = `Sivu ${number} / ${total}`;
+      const pageLabelWidth = regular.widthOfTextAtSize(pageLabel, 8);
+      target.drawText(pageLabel, {
+        x: right - pageLabelWidth,
+        y: footerRuleY - 13,
+        size: 8,
+        font: regular,
+        color: colors.muted,
+      });
+      const left = fitText(siteName ? `${companyName}  ·  ${siteName}` : companyName, regular, 8, maxWidth - pageLabelWidth - 24);
+      target.drawText(left, {
+        x: margin,
+        y: footerRuleY - 13,
+        size: 8,
+        font: regular,
+        color: colors.muted,
+      });
+    }
+
+    function blockX(block) {
+      return margin + boxPadX + (block.indent || 0) * indentStep;
+    }
+
+    function blockWidth(block) {
+      return innerWidth - (block.indent || 0) * indentStep;
+    }
+
+    function textFont(block) {
+      return block.bold ? bold : regular;
+    }
+
+    function fieldLayout(block) {
+      const width = blockWidth(block);
+      const labelWidth = labelColumn - (block.indent || 0) * indentStep;
+      const labelLines = wrapText(block.label, regular, labelSize, labelWidth - 10);
+      const valueLines = wrapText(block.value, regular, bodySize, width - labelWidth);
+      return { labelWidth, labelLines, valueLines, count: Math.max(labelLines.length, valueLines.length) };
     }
 
     function tableLayout(block) {
       const size = 8;
-      const padX = 3;
-      const padY = 3;
-      const colCount = Math.max(block.headers.length, 1);
-      const colWidth = innerWidth / colCount;
-
-      function rowHeight(cells, font) {
-        let maxLines = 1;
-        cells.forEach((cell) => {
-          const text = cell || " ";
-          maxLines = Math.max(maxLines, wrapText(text, font, size, colWidth - padX * 2).length);
-        });
-        return maxLines * lineHeight(size) + padY;
-      }
-
-      const headerHeight = rowHeight(block.headers, bold);
-      const rowHeights = block.rows.map((row) => rowHeight(row, regular));
-      const total = headerHeight + rowHeights.reduce((sum, height) => sum + height, 0) + 6;
-      return { size, padX, padY, colWidth, headerHeight, rowHeights, total };
+      const padX = 4;
+      const padY = 4;
+      const lh = lineHeight(size);
+      const width = innerWidth;
+      const weights = block.widths || block.headers.map(() => 1);
+      const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+      const cols = weights.map((weight) => (width * weight) / totalWeight);
+      const fontFor = (header, index) => (header || (block.rowHeaders && index === 0) ? bold : regular);
+      const cellLines = (cells, header) => cells.map((cell, index) =>
+        wrapText(cell || "", fontFor(header, index), size, cols[index] - padX * 2));
+      const heightOf = (lines) => padY * 2 + size + (Math.max(1, ...lines.map((cell) => cell.length)) - 1) * lh;
+      const headerLines = cellLines(block.headers, true);
+      const rowLines = block.rows.map((row) => cellLines(row, false));
+      const headerHeight = heightOf(headerLines);
+      const rowHeights = rowLines.map(heightOf);
+      const total = headerHeight + rowHeights.reduce((sum, height) => sum + height, 0) + 8;
+      return { size, padX, padY, lh, cols, fontFor, headerLines, rowLines, headerHeight, rowHeights, total };
     }
 
     function blockHeight(block) {
       if (block.type === "image") {
         const captionHeight = block.caption
-          ? wrapText(block.caption, regular, 9, innerWidth).length * lineHeight(9) + 4
+          ? wrapText(block.caption, regular, labelSize, innerWidth).length * lineHeight(labelSize) + 4
           : 0;
         return captionHeight + block.height + 8;
       }
       if (block.type === "table") return tableLayout(block).total;
-      return wrapText(block.text, block.font, block.size, innerWidth).length * lineHeight(block.size);
+      if (block.type === "field") return fieldLayout(block).count * lineHeight(bodySize) + 2;
+      if (block.type === "heading") {
+        return 5 + wrapText(block.text, bold, bodySize, blockWidth(block)).length * lineHeight(bodySize) + 1;
+      }
+      if (block.type === "check") {
+        return wrapText(block.text, textFont(block), bodySize, blockWidth(block) - checkGutter).length * lineHeight(bodySize) + 1;
+      }
+      return wrapText(block.text, regular, bodySize, blockWidth(block)).length * lineHeight(bodySize) + 2;
     }
 
-    function drawTableRow(cells, layout, font, fillHeader) {
+    function drawCheckbox(x, baseline, checked) {
+      const boxSize = 8;
+      const bottom = baseline - 0.8;
+      if (checked) {
+        page.drawRectangle({ x, y: bottom, width: boxSize, height: boxSize, color: colors.accent });
+        page.drawLine({ start: { x: x + 1.8, y: bottom + 4.3 }, end: { x: x + 3.4, y: bottom + 2.4 }, thickness: 1.3, color: colors.white });
+        page.drawLine({ start: { x: x + 3.4, y: bottom + 2.4 }, end: { x: x + 6.4, y: bottom + 6.1 }, thickness: 1.3, color: colors.white });
+      } else {
+        page.drawRectangle({ x, y: bottom, width: boxSize, height: boxSize, borderColor: colors.muted, borderWidth: 0.8 });
+      }
+    }
+
+    function drawTableRow(cells, lines, layout, header, rowIndex, height) {
       const top = y;
-      const height = fillHeader
-        ? layout.headerHeight
-        : (() => {
-            let maxLines = 1;
-            cells.forEach((cell) => {
-              maxLines = Math.max(maxLines, wrapText(cell || " ", font, layout.size, layout.colWidth - layout.padX * 2).length);
-            });
-            return maxLines * lineHeight(layout.size) + layout.padY;
-          })();
+      let x = margin + boxPadX;
       cells.forEach((cell, index) => {
-        const x = margin + boxPadX + index * layout.colWidth;
-        if (fillHeader) {
-          page.drawRectangle({
-            x,
-            y: top - height,
-            width: layout.colWidth,
-            height,
-            color: rgb(0.93, 0.96, 0.96),
-          });
-        }
-        page.drawRectangle({
-          x,
-          y: top - height,
-          width: layout.colWidth,
-          height,
-          borderColor,
-          borderWidth: 0.7,
-        });
-        wrapText(cell || "", font, layout.size, layout.colWidth - layout.padX * 2).forEach((line, lineIndex) => {
+        const width = layout.cols[index];
+        const fill = header ? colors.band : (rowIndex % 2 === 1 ? colors.zebra : null);
+        if (fill) page.drawRectangle({ x, y: top - height, width, height, color: fill });
+        page.drawRectangle({ x, y: top - height, width, height, borderColor: colors.rule, borderWidth: 0.5 });
+        lines[index].forEach((line, lineIndex) => {
           page.drawText(line, {
             x: x + layout.padX,
-            y: top - layout.padY - layout.size - lineIndex * lineHeight(layout.size),
+            y: top - layout.padY - layout.size * 0.85 - lineIndex * layout.lh,
             size: layout.size,
-            font,
-            color: rgb(0.1, 0.12, 0.15),
+            font: layout.fontFor(header, index),
+            color: header ? colors.accent : colors.ink,
           });
         });
+        x += width;
       });
       y -= height;
     }
@@ -797,61 +1018,67 @@
     function drawBoxedSection(title, blocks) {
       if (!blocks.length) return;
 
-      const titleSize = 12;
-      const titleColor = rgb(0.08, 0.35, 0.33);
-      const usableHeight = pageTop - pageBottom;
+      const usableHeight = contentTop - contentBottom;
+      const titleLh = lineHeight(titleSize);
 
       function titleLines(label) {
-        return wrapText(label, bold, titleSize, innerWidth);
+        return wrapText(label, bold, titleSize, innerWidth - 6);
       }
 
-      function fragmentHeight(label, fragmentBlocks) {
-        let height = boxPadY * 2 + titleLines(label).length * lineHeight(titleSize) + 4;
-        fragmentBlocks.forEach((block) => {
-          height += blockHeight(block);
-        });
-        return height;
+      function bandHeight(label) {
+        return titleLines(label).length * titleLh + 10;
       }
 
-      const fullHeight = fragmentHeight(title, blocks);
-      if (fullHeight <= usableHeight && y - fullHeight < pageBottom) newPage();
-      if (fullHeight > usableHeight && y - 150 < pageBottom) newPage();
+      const fullHeight = bandHeight(title) + boxPadY * 2 + blocks.reduce((sum, block) => sum + blockHeight(block), 0);
+      if (fullHeight <= usableHeight && y - fullHeight < contentBottom) newPage();
+      if (fullHeight > usableHeight && y - 150 < contentBottom) newPage();
 
       let continuation = false;
       let fragmentTop = y;
       let open = false;
+      let lastIndent = 0;
 
       function openFragment() {
-        if (y - (boxPadY * 2 + lineHeight(titleSize) + 14) < pageBottom) newPage();
-        fragmentTop = y;
-        y -= boxPadY;
         const label = continuation && title !== "1. Aistinvarainen tarkastus"
           ? (title.includes("jatkuu") ? title : `${title} (jatkuu)`)
           : title;
+        const band = bandHeight(label);
+        if (y - (band + boxPadY * 2 + lineHeight(bodySize) * 2) < contentBottom) newPage();
+        fragmentTop = y;
+        page.drawRectangle({ x: margin, y: y - band, width: maxWidth, height: band, color: colors.band });
+        page.drawRectangle({ x: margin, y: y - band, width: 3, height: band, color: colors.accent });
+        let lineY = y - 5;
         titleLines(label).forEach((line) => {
           page.drawText(line, {
             x: margin + boxPadX,
-            y: y - titleSize,
+            y: lineY - titleSize * 0.95,
             size: titleSize,
             font: bold,
-            color: titleColor,
+            color: colors.accent,
           });
-          y -= lineHeight(titleSize);
+          lineY -= titleLh;
         });
-        y -= 4;
+        page.drawLine({
+          start: { x: margin, y: y - band },
+          end: { x: margin + maxWidth, y: y - band },
+          thickness: 0.5,
+          color: colors.rule,
+        });
+        y -= band + boxPadY;
+        lastIndent = 0;
         open = true;
       }
 
       function closeFragment() {
         if (!open) return;
-        const bottom = y - boxPadY;
+        const bottom = y - boxPadY + 2;
         page.drawRectangle({
           x: margin,
           y: bottom,
           width: maxWidth,
           height: fragmentTop - bottom,
-          borderColor,
-          borderWidth: 1.25,
+          borderColor: colors.rule,
+          borderWidth: 0.8,
         });
         y = bottom - boxGap;
         open = false;
@@ -859,51 +1086,44 @@
 
       function ensureBlock(height) {
         const needed = height + boxPadY;
-        if (y - needed >= pageBottom) return;
+        if (y - needed >= contentBottom) return;
         closeFragment();
         continuation = true;
         newPage();
         openFragment();
       }
 
-      function rowKey(block) {
-        if (!block || block.type !== "text") return "";
-        const match = block.text.match(/rivi (\d+)/);
-        return match ? match[0] + ":" + (block.text.includes("oikea") ? "oikea" : "vasen") : "";
+      function drawLines(lines, x, font, size, color) {
+        const lh = lineHeight(size);
+        lines.forEach((line, index) => {
+          ensureBlock(index === 0 ? Math.min(lines.length, 2) * lh : lh);
+          page.drawText(line, { x, y: y - size, size, font, color });
+          y -= lh;
+        });
       }
 
       openFragment();
       blocks.forEach((block, blockIndex) => {
-        const key = rowKey(block);
-        if (key && rowKey(blocks[blockIndex - 1]) !== key) {
-          let groupHeight = 0;
-          for (let i = blockIndex; i < blocks.length && rowKey(blocks[i]) === key; i += 1) {
-            groupHeight += blockHeight(blocks[i]);
-          }
-          if (groupHeight + boxPadY < usableHeight) ensureBlock(groupHeight);
-        }
+        const indent = block.indent || 0;
+        if (indent < lastIndent && block.type !== "heading") y -= 3;
+        lastIndent = indent;
+
         if (block.type === "table") {
           const layout = tableLayout(block);
-          const firstChunk = layout.headerHeight + (layout.rowHeights[0] || 0) + 6;
-          ensureBlock(Math.min(layout.total, firstChunk + boxPadY));
-          const drawHeader = () => drawTableRow(block.headers, layout, bold, true);
-          if (y - layout.headerHeight < pageBottom + boxPadY) {
-            closeFragment();
-            continuation = true;
-            newPage();
-            openFragment();
-          }
+          y -= 2;
+          ensureBlock(layout.headerHeight + (layout.rowHeights[0] || 0) + 6);
+          const drawHeader = () => drawTableRow(block.headers, layout.headerLines, layout, true, 0, layout.headerHeight);
           drawHeader();
           block.rows.forEach((row, rowIndex) => {
-            const rowH = layout.rowHeights[rowIndex];
-            if (y - rowH < pageBottom + boxPadY) {
+            const rowHeight = layout.rowHeights[rowIndex];
+            if (y - rowHeight < contentBottom + boxPadY) {
               closeFragment();
               continuation = true;
               newPage();
               openFragment();
               drawHeader();
             }
-            drawTableRow(row, layout, regular, false);
+            drawTableRow(row, layout.rowLines[rowIndex], layout, false, rowIndex, rowHeight);
           });
           y -= 6;
           return;
@@ -919,15 +1139,15 @@
           });
           y -= block.height + 4;
           if (block.caption) {
-            wrapText(block.caption, regular, 9, innerWidth).forEach((line) => {
+            wrapText(block.caption, regular, labelSize, innerWidth).forEach((line) => {
               page.drawText(line, {
                 x: margin + boxPadX,
-                y: y - 9,
-                size: 9,
+                y: y - labelSize,
+                size: labelSize,
                 font: regular,
-                color: rgb(0.3, 0.35, 0.4),
+                color: colors.muted,
               });
-              y -= lineHeight(9);
+              y -= lineHeight(labelSize);
             });
             y -= 4;
           }
@@ -935,58 +1155,68 @@
           return;
         }
 
-        const lines = wrapText(block.text, block.font, block.size, innerWidth);
-        lines.forEach((line, index) => {
-          const remaining = (lines.length - index) * lineHeight(block.size);
-          const keepTogether = index === 0 ? Math.min(remaining, lineHeight(block.size) * 2) : lineHeight(block.size);
-          ensureBlock(keepTogether);
-          page.drawText(line, {
-            x: margin + boxPadX,
-            y: y - block.size,
-            size: block.size,
-            font: block.font,
-            color: block.color,
+        if (block.type === "heading") {
+          const next = blocks[blockIndex + 1];
+          const nextLine = next && next.type !== "table" ? lineHeight(bodySize) : 0;
+          if (blockIndex > 0) y -= 5;
+          const lines = wrapText(block.text, bold, bodySize, blockWidth(block));
+          ensureBlock(lines.length * lineHeight(bodySize) + nextLine);
+          drawLines(lines, blockX(block), bold, bodySize, colors.ink);
+          y -= 1;
+          return;
+        }
+
+        if (block.type === "check") {
+          const font = textFont(block);
+          const lines = wrapText(block.text, font, bodySize, blockWidth(block) - checkGutter);
+          const x = blockX(block);
+          lines.forEach((line, index) => {
+            ensureBlock(lineHeight(bodySize));
+            if (index === 0) drawCheckbox(x, y - bodySize, block.checked);
+            page.drawText(line, { x: x + checkGutter, y: y - bodySize, size: bodySize, font, color: colors.ink });
+            y -= lineHeight(bodySize);
           });
-          y -= lineHeight(block.size);
-        });
+          y -= 1;
+          return;
+        }
+
+        if (block.type === "field") {
+          const layout = fieldLayout(block);
+          const x = blockX(block);
+          const lh = lineHeight(bodySize);
+          for (let i = 0; i < layout.count; i += 1) {
+            ensureBlock(i === 0 ? Math.min(layout.count, 2) * lh : lh);
+            if (layout.labelLines[i]) {
+              page.drawText(layout.labelLines[i], { x, y: y - bodySize, size: labelSize, font: regular, color: colors.muted });
+            }
+            if (layout.valueLines[i]) {
+              page.drawText(layout.valueLines[i], { x: x + layout.labelWidth, y: y - bodySize, size: bodySize, font: regular, color: colors.ink });
+            }
+            y -= lh;
+          }
+          y -= 2;
+          return;
+        }
+
+        drawLines(wrapText(block.text, regular, bodySize, blockWidth(block)), blockX(block), regular, bodySize, colors.ink);
+        y -= 2;
       });
       closeFragment();
     }
 
-    const logoWidth = 210;
-    const logoHeight = logoWidth * (logo.height / logo.width);
-    page.drawImage(logo, {
-      x: margin,
-      y: y - logoHeight,
-      width: logoWidth,
-      height: logoHeight,
-    });
-    y -= logoHeight + 16;
-
-    drawHeaderLines("Käyttöönottotarkastuspöytäkirja", bold, 16, rgb(0.1, 0.14, 0.18));
-    drawHeaderLines("ST 51.21.05", regular, 10, rgb(0.3, 0.35, 0.4));
-    y -= 8;
+    newPage();
+    page.drawText(documentTitle, { x: margin, y: y - 18, size: 18, font: bold, color: colors.ink });
+    y -= 26;
+    page.drawText(formCode, { x: margin, y: y - 9.5, size: 9.5, font: regular, color: colors.muted });
+    y -= 26;
 
     const sections = Array.from(form.querySelectorAll("section[data-section]"));
     const closing = sections.find((section) => section.getAttribute("data-section") === "Havaitut puutteet");
 
-    function sectionBlocks(section) {
-      return collectSectionContent(section).map((item) => {
-        if (item.type === "table") return item;
-        return {
-          type: "text",
-          text: item.text,
-          font: item.bold ? bold : regular,
-          size: 10,
-          color: rgb(0.1, 0.12, 0.15),
-        };
-      });
-    }
-
     sections.forEach((section) => {
       const title = section.getAttribute("data-section");
       if (title === "Kansikuva" || title === "Kuvat" || title === "Liite" || title === "Havaitut puutteet" || title === "Allekirjoitus") return;
-      drawBoxedSection(title, sectionBlocks(section));
+      drawBoxedSection(title, collectSectionContent(section));
     });
 
     if (images.length) {
@@ -1011,7 +1241,7 @@
       drawBoxedSection("Kuvat", imageBlocks);
     }
 
-    if (closing) drawBoxedSection("Havaitut puutteet", sectionBlocks(closing));
+    if (closing) drawBoxedSection("Havaitut puutteet", collectSectionContent(closing));
 
     if (signatureDrawn) {
       const png = await pdf.embedPng(await pngBytesFromSrc(signaturePad.toDataURL("image/png")));
@@ -1028,6 +1258,11 @@
         caption: "",
       }]);
     }
+
+    protocolPages.forEach((protocolPage, index) => {
+      drawRunningHeader(protocolPage);
+      drawRunningFooter(protocolPage, index + 1, protocolPages.length);
+    });
 
     for (const attachment of attachments) {
       let attached;
