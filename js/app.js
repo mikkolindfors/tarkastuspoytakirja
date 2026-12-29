@@ -2,6 +2,10 @@
   const form = document.getElementById("protocol");
   const button = document.getElementById("pdf-button");
   const clearButton = document.getElementById("clear-button");
+  const saveButton = document.getElementById("save-button");
+  const importButton = document.getElementById("import-button");
+  const importInput = document.getElementById("import-input");
+  const actionButtons = [clearButton, importButton, saveButton, button];
   const statusEl = document.getElementById("pdf-status");
   const imageInput = document.getElementById("image-input");
   const imageList = document.getElementById("image-list");
@@ -98,23 +102,41 @@
     });
   }
 
+  let signaturePadSize = null;
+  /* Right edge of the ink in CSS pixels. */
+  let signatureInkWidth = 0;
+
+  /* Draws at the original size, or smaller only if the ink would not fit, so
+     rotating the phone or changing device never distorts the signature. */
+  function drawSignature(source, width, height, inkWidth) {
+    const scale = Math.min(signaturePad.clientWidth / inkWidth, signaturePad.clientHeight / height, 1);
+    signatureCtx.drawImage(source, 0, 0, width * scale, height * scale);
+    signatureInkWidth = inkWidth * scale;
+  }
+
   function resizeSignaturePad() {
-    const ratio = window.devicePixelRatio || 1;
     const width = signaturePad.clientWidth || 640;
     const height = signaturePad.clientHeight || 180;
-    const previous = signatureDrawn ? signaturePad.toDataURL("image/png") : "";
+    const previousSize = signaturePadSize;
+    /* Phones fire resize whenever the address bar hides or shows. */
+    if (previousSize && previousSize.width === width && previousSize.height === height) return;
+    let previous = null;
+    if (signatureDrawn) {
+      previous = document.createElement("canvas");
+      previous.width = signaturePad.width;
+      previous.height = signaturePad.height;
+      previous.getContext("2d").drawImage(signaturePad, 0, 0);
+    }
+    const ratio = Math.max(window.devicePixelRatio || 1, 2);
     signaturePad.width = Math.round(width * ratio);
     signaturePad.height = Math.round(height * ratio);
+    signaturePadSize = { width, height };
     signatureCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
     signatureCtx.lineWidth = 2;
     signatureCtx.lineCap = "round";
     signatureCtx.lineJoin = "round";
     signatureCtx.strokeStyle = "#1b2430";
-    if (previous) {
-      const image = new Image();
-      image.onload = () => signatureCtx.drawImage(image, 0, 0, width, height);
-      image.src = previous;
-    }
+    if (previous) drawSignature(previous, previousSize.width, previousSize.height, signatureInkWidth);
   }
 
   function signaturePoint(event) {
@@ -122,16 +144,22 @@
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
+  function trackSignatureInk(point) {
+    signatureInkWidth = Math.min(signaturePad.clientWidth, Math.max(signatureInkWidth, point.x + signatureCtx.lineWidth));
+  }
+
   signaturePad.addEventListener("pointerdown", (event) => {
     signaturePad.setPointerCapture(event.pointerId);
     signatureDrawing = true;
     const point = signaturePoint(event);
+    trackSignatureInk(point);
     signatureCtx.beginPath();
     signatureCtx.moveTo(point.x, point.y);
   });
   signaturePad.addEventListener("pointermove", (event) => {
     if (!signatureDrawing) return;
     const point = signaturePoint(event);
+    trackSignatureInk(point);
     signatureCtx.lineTo(point.x, point.y);
     signatureCtx.stroke();
     signatureDrawn = true;
@@ -145,6 +173,7 @@
     signatureCtx.clearRect(0, 0, signaturePad.width, signaturePad.height);
     signatureDrawn = false;
     signatureDrawing = false;
+    signatureInkWidth = 0;
   }
 
   signatureClear.addEventListener("click", clearSignature);
@@ -160,7 +189,11 @@
     el.addEventListener("change", saveBasicInfo);
   });
 
-  function setStatus(message, isError) {
+  let statusTimer = 0;
+
+  function setStatus(message, isError, options) {
+    clearTimeout(statusTimer);
+    if (message && options && options.temporary) statusTimer = setTimeout(() => setStatus("", false), 8000);
     statusEl.hidden = !message;
     statusEl.textContent = message || "";
     statusEl.classList.toggle("error", Boolean(isError));
@@ -1279,6 +1312,7 @@
     const filename = number
       ? `kayttoonottotarkastuspoytakirja-${number}.pdf`
       : "kayttoonottotarkastuspoytakirja.pdf";
+    await ProtocolSnapshot.attachToPdf(pdf, await collectSnapshot());
     const bytes = await pdf.save();
     const blob = new Blob([bytes], { type: "application/pdf" });
     const url = URL.createObjectURL(blob);
@@ -1289,6 +1323,106 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  function dataUrlType(dataUrl) {
+    return dataUrl.slice(5, dataUrl.search(/[;,]/));
+  }
+
+  async function storedFile(file, extra) {
+    const response = await fetch(file.dataUrl);
+    return {
+      fileName: file.fileName,
+      type: dataUrlType(file.dataUrl),
+      bytes: new Uint8Array(await response.arrayBuffer()),
+      ...(extra || {}),
+    };
+  }
+
+  function namedFields() {
+    return Array.from(form.elements).filter((el) => el.name);
+  }
+
+  async function collectSnapshot() {
+    const fields = {};
+    namedFields().forEach((el) => {
+      fields[el.name] = el.type === "checkbox" ? el.checked : el.value;
+    });
+    const signature = signatureDrawn
+      ? {
+        ...(await storedFile({ fileName: "allekirjoitus.png", dataUrl: signaturePad.toDataURL("image/png") })),
+        width: signaturePad.clientWidth,
+        height: signaturePad.clientHeight,
+        inkWidth: signatureInkWidth,
+      }
+      : null;
+    return {
+      version: ProtocolSnapshot.VERSION,
+      savedAt: new Date().toISOString(),
+      fields,
+      cover: cover && await storedFile(cover),
+      customerLogo: customerLogo && await storedFile(customerLogo),
+      images: await Promise.all(images.map((image) => storedFile(image, { name: image.name }))),
+      signature,
+      attachments: attachments.map(({ fileName, bytes }) => ({ fileName, bytes })),
+    };
+  }
+
+  async function restoredImage(file) {
+    if (!(file.bytes instanceof Uint8Array) || !String(file.type).startsWith("image/")) {
+      throw new Error("Tallennettu kuva on viallinen");
+    }
+    return {
+      fileName: String(file.fileName || ""),
+      dataUrl: await readFile(new Blob([file.bytes], { type: file.type })),
+    };
+  }
+
+  /* Everything is decoded before the form is touched, so a damaged snapshot
+     cannot leave the form half replaced. */
+  async function applySnapshot(snapshot, options) {
+    const keepBasicInfo = Boolean(options && options.keepBasicInfo);
+    const fields = snapshot.fields || {};
+    const nextCover = snapshot.cover ? await restoredImage(snapshot.cover) : null;
+    const nextLogo = snapshot.customerLogo ? await restoredImage(snapshot.customerLogo) : null;
+    const nextImages = await Promise.all((snapshot.images || []).map(async (image) => ({
+      ...(await restoredImage(image)),
+      name: String(image.name || ""),
+    })));
+    const nextAttachments = (snapshot.attachments || []).map(({ fileName, bytes }) => {
+      if (!(bytes instanceof Uint8Array)) throw new Error("Tallennettu liite on viallinen");
+      return { fileName: String(fileName || "liite.pdf"), bytes };
+    });
+    const signatureImage = snapshot.signature
+      ? await loadImage((await restoredImage(snapshot.signature)).dataUrl)
+      : null;
+
+    namedFields().forEach((el) => {
+      if (keepBasicInfo && isBasicInfoField(el)) return;
+      const value = Object.prototype.hasOwnProperty.call(fields, el.name) ? fields[el.name] : "";
+      if (el.type === "checkbox") el.checked = value === true;
+      else el.value = value == null ? "" : String(value);
+    });
+    cover = nextCover;
+    customerLogo = nextLogo;
+    images.splice(0, images.length, ...nextImages);
+    attachments.splice(0, attachments.length, ...nextAttachments);
+    renderCover();
+    renderCustomerLogo();
+    renderImages();
+    renderAttachments();
+    clearSignature();
+    if (signatureImage) {
+      const { width, height, inkWidth } = snapshot.signature;
+      drawSignature(signatureImage, width, height, inkWidth);
+      signatureDrawn = true;
+    }
+    saveBasicInfo();
+  }
+
+  function hasContentToLose() {
+    return Boolean(cover || customerLogo || images.length || attachments.length || signatureDrawn)
+      || namedFields().some((el) => !isBasicInfoField(el) && !el.dataset.prefill && fieldValue(el));
   }
 
   function clearForm() {
@@ -1315,23 +1449,157 @@
     setStatus("", false);
   }
 
-  clearButton.addEventListener("click", () => {
-    const confirmed = window.confirm("Oletko varma, että haluat tyhjentää muut kentät? Perustiedot säilyvät.");
+  function setBusy(busy) {
+    actionButtons.forEach((action) => { action.disabled = busy; });
+  }
+
+  let hasSavedSnapshot = false;
+
+  async function saveSnapshot() {
+    const snapshot = await collectSnapshot();
+    await ProtocolSnapshot.save(snapshot);
+    hasSavedSnapshot = true;
+    /* Asks the browser not to evict the data when disk space runs low. */
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  }
+
+  async function deleteSnapshot() {
+    await ProtocolSnapshot.remove();
+    hasSavedSnapshot = false;
+  }
+
+  function saveErrorMessage(error) {
+    return error && error.name === "QuotaExceededError"
+      ? "Tallennus epäonnistui: selaimen tallennustila ei riitä. Luo PDF, niin tiedot säilyvät siinä."
+      : "Tallennus selaimeen epäonnistui. Luo PDF, niin tiedot säilyvät siinä.";
+  }
+
+  function formatSavedAt(savedAt) {
+    const date = new Date(savedAt);
+    if (Number.isNaN(date.getTime())) return "";
+    return ` (tallennettu ${new Intl.DateTimeFormat("fi-FI", {
+      timeZone: "Europe/Helsinki",
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(date)})`;
+  }
+
+  async function restoreSavedSnapshot() {
+    form.inert = true;
+    setBusy(true);
+    try {
+      const snapshot = await ProtocolSnapshot.load();
+      if (!snapshot) return;
+      hasSavedSnapshot = true;
+      await applySnapshot(snapshot, { keepBasicInfo: restoredBasicInfo });
+      setStatus(`Tallennettu lomake palautettiin${formatSavedAt(snapshot.savedAt)}.`, false, { temporary: true });
+    } catch (error) {
+      console.error(error);
+      setStatus("Selaimeen tallennettua lomaketta ei voitu palauttaa.", true);
+    } finally {
+      form.inert = false;
+      setBusy(false);
+    }
+  }
+
+  async function importPdf(file) {
+    let snapshot;
+    try {
+      snapshot = await ProtocolSnapshot.readFromPdf(await readAttachment(file));
+    } catch (error) {
+      console.error(error);
+      setStatus("Tiedostoa ei voitu lukea. Valitse tällä sovelluksella luotu PDF.", true);
+      return;
+    }
+    if (!snapshot) {
+      setStatus("Tässä PDF:ssä ei ole lomakkeen tietoja, joten sitä ei voi tuoda. Tuo toimii vain PDF:llä, joka on luotu tällä sovelluksella Tuo-toiminnon julkaisun jälkeen.", true);
+      return;
+    }
+    if (snapshot.version > ProtocolSnapshot.VERSION) {
+      setStatus("PDF on luotu sovelluksen uudemmalla versiolla. Päivitä sivu ja yritä uudelleen.", true);
+      return;
+    }
+    if ((hasSavedSnapshot || hasContentToLose())
+      && !window.confirm("Tuonti korvaa lomakkeen nykyiset tiedot ja selaimeen tallennetun lomakkeen. Jatketaanko?")) {
+      setStatus("", false);
+      return;
+    }
+    try {
+      await applySnapshot(snapshot);
+    } catch (error) {
+      console.error(error);
+      setStatus("PDF:n lomaketiedot ovat vialliset, eikä niitä voitu tuoda.", true);
+      return;
+    }
+    /* Perustiedot are stored as they change, so leaving an older snapshot in
+       place would mix two protocols together on the next reload. */
+    try {
+      await saveSnapshot();
+      setStatus("Tiedot tuotiin PDF:stä ja tallennettiin selaimeen.", false, { temporary: true });
+    } catch (error) {
+      console.error(error);
+      await deleteSnapshot().catch(() => {});
+      setStatus(`Tiedot tuotiin PDF:stä. ${saveErrorMessage(error)}`, true);
+    }
+  }
+
+  clearButton.addEventListener("click", async () => {
+    const confirmed = window.confirm("Oletko varma, että haluat tyhjentää muut kentät? Myös selaimeen tallennettu lomake poistetaan. Perustiedot säilyvät.");
     if (!confirmed) return;
     clearForm();
+    setBusy(true);
+    try {
+      await deleteSnapshot();
+    } catch (error) {
+      console.error(error);
+      setStatus("Selaimeen tallennettua lomaketta ei voitu poistaa.", true);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  saveButton.addEventListener("click", async () => {
+    setBusy(true);
+    setStatus("Tallennetaan…", false);
+    try {
+      await saveSnapshot();
+      setStatus("Lomake tallennettiin tähän selaimeen.", false, { temporary: true });
+    } catch (error) {
+      console.error(error);
+      setStatus(saveErrorMessage(error), true);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  importButton.addEventListener("click", () => importInput.click());
+
+  importInput.addEventListener("change", async () => {
+    const file = (importInput.files || [])[0];
+    if (!file) return;
+    setBusy(true);
+    setStatus("Tuodaan tietoja PDF:stä…", false);
+    try {
+      await importPdf(file);
+    } finally {
+      importInput.value = "";
+      setBusy(false);
+    }
   });
 
   button.addEventListener("click", async () => {
-    button.disabled = true;
+    setBusy(true);
     setStatus("Luodaan PDF…", false);
     try {
       await generatePdf();
-      setStatus("PDF ladattiin.", false);
+      setStatus("PDF ladattiin.", false, { temporary: true });
     } catch (error) {
       console.error(error);
       setStatus("PDF:n luonti epäonnistui.", true);
     } finally {
-      button.disabled = false;
+      setBusy(false);
     }
   });
+
+  restoreSavedSnapshot();
 })();
