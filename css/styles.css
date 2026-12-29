@@ -74,8 +74,7 @@ h3 {
   flex: 0 0 auto;
 }
 
-#clear-button,
-#pdf-button {
+.topbar-actions button {
   border-radius: 8px;
   font: inherit;
   font-weight: 700;
@@ -85,24 +84,31 @@ h3 {
   white-space: nowrap;
 }
 
-#clear-button {
+#clear-button,
+#import-button,
+#save-button {
   border: 1px solid var(--line);
   background: #fff;
   color: var(--ink);
 }
 
-#clear-button:hover { background: #f4f7f8; }
+#clear-button:hover,
+#import-button:hover,
+#save-button:hover { background: #f4f7f8; }
 
 #pdf-button {
-  border: 0;
+  border: 1px solid transparent;
   background: var(--accent);
   color: #fff;
 }
 
 #pdf-button:hover { background: var(--accent-dark); }
-#pdf-button:disabled { opacity: 0.6; cursor: wait; }
+.topbar-actions button:disabled { opacity: 0.6; cursor: wait; }
 
 .status {
+  position: sticky;
+  top: 64px;
+  z-index: 4;
   margin: 0.75rem 1.25rem 0;
   padding: 0.6rem 0.8rem;
   border-radius: 8px;
@@ -361,6 +367,19 @@ td input {
   body { padding-top: 52px; }
   .logo { height: 30px; max-width: 34vw; }
   h1 { font-size: 0.82rem; }
-  #clear-button,
-  #pdf-button { width: auto; padding: 0.4rem 0.55rem; }
+  .status { top: 60px; }
+  .topbar-actions button { width: auto; padding: 0.4rem 0.55rem; }
+}
+
+@media (max-width: 690px) {
+  .topbar {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0.35rem 0.6rem;
+    height: 92px;
+  }
+  body { padding-top: 92px; }
+  .status { top: 100px; }
+  .topbar-actions { flex: 1 0 100%; }
+  .topbar-actions button { flex: 1 1 auto; padding: 0.4rem 0.3rem; font-size: 0.92rem; }
 }
