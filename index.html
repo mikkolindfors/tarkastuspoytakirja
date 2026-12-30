@@ -272,10 +272,9 @@
 
     <section class="card" data-section="10. Kohteen toteutuksessa käytetyt standardit">
       <h2>10. Kohteen toteutuksessa käytetyt standardit</h2>
-      <p>Toteutuksessa on käytetty standardikäsikirjaa SFS 600/20</p>
-      <div class="grid two">
-        <label class="field"><span>Standardi tai vuosi</span><input id="standardi_1" name="standardi_1" type="text" autocomplete="off"></label>
-        <label class="field"><span>ja</span><input id="standardi_2" name="standardi_2" type="text" autocomplete="off" aria-label="Toinen standardi tai vuosi"></label>
+      <div class="date-row">
+        <span>Toteutuksessa on käytetty standardikäsikirjaa SFS 600/</span>
+        <input id="standardi_vuosi" name="standardi_vuosi" type="text" inputmode="numeric" autocomplete="off" placeholder="vuosi" aria-label="Standardin SFS 600 vuosi">
       </div>
       <label class="field"><span>muuta, mitä?</span><textarea id="standardi_muuta" name="standardi_muuta" rows="3" ></textarea></label>
       <div class="checks"><label class="check"><input type="checkbox" name="standardi_todettu" value="kyllä"><span>Kohde on todettu edellä mainittujen standardien vaatimusten mukaisesti toteutetuksi</span></label></div>
@@ -292,10 +291,14 @@
 
     <section class="card" data-section="12. Tarkastuksen tekijä(t)">
       <h2>12. Tarkastuksen tekijä(t)</h2>
-      <div class="grid two">
+      <h3 id="tekija1-otsikko">Tekijä 1</h3>
+      <div class="grid signer" role="group" aria-labelledby="tekija1-otsikko">
         <label class="field"><span>Päiväys</span><input id="tekija1_pvm" name="tekija1_pvm" type="text" data-prefill="date"></label>
+        <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tekija1_nimi" name="tekija1_nimi" type="text" ></label>
+      </div>
+      <h3 id="tekija2-otsikko">Tekijä 2</h3>
+      <div class="grid signer" role="group" aria-labelledby="tekija2-otsikko">
         <label class="field"><span>Päiväys</span><input id="tekija2_pvm" name="tekija2_pvm" type="text" data-prefill="date"></label>
-        <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tekija1_nimi" name="tekija1_nimi" type="text" data-prefill="company"></label>
         <label class="field"><span>Allekirjoitus ja nimen selvennys</span><input id="tekija2_nimi" name="tekija2_nimi" type="text" ></label>
       </div>
       <label class="field"><span>Mittauksissa käytetyt mittalaitteet</span><textarea id="mittalaitteet" name="mittalaitteet" rows="3" ></textarea></label>
