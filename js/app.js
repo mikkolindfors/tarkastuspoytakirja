@@ -708,7 +708,9 @@
   }
 
   function collectAcknowledgement(section) {
-    return namedValue("tilaaja_nimi") ? collectGeneric(section) : [];
+    if (!namedValue("tilaaja_nimi")) return [];
+    const statement = section.querySelector(":scope > p").textContent.trim();
+    return [textBlock(statement), ...collectGeneric(section)];
   }
 
   function collectSectionContent(section) {
@@ -856,27 +858,23 @@
       const imageBottom = coverPageHeight / 6;
       const titleArea = coverPageHeight - imageTop;
 
-      const coverTexts = [
-        { text: companyName, font: bold, size: 16, gap: 18, color: colors.accent },
-        { text: siteName, font: regular, size: 14, gap: 12, color: colors.ink },
-        { text: siteAddress, font: regular, size: 14, gap: 7, color: colors.ink },
-      ].filter((entry) => entry.text);
+      const coverTexts = [siteName, siteAddress].filter(Boolean);
 
       const titleLayout = (scale) => {
         const logoWidth = 300 * scale;
         const logoHeight = logoWidth * (logo.height / logo.width);
         const lines = [];
         let offset = logoHeight;
-        coverTexts.forEach(({ text, font, size: fullSize, gap, color }) => {
-          const size = fullSize * scale;
-          offset += gap * scale;
-          wrapText(text, font, size, coverPageWidth - coverMargin * 2).forEach((line, index) => {
+        const size = 14 * scale;
+        coverTexts.forEach((text, textIndex) => {
+          offset += (textIndex === 0 ? 18 : 7) * scale;
+          wrapText(text, regular, size, coverPageWidth - coverMargin * 2).forEach((line, index) => {
             offset += size * (index === 0 ? 0.73 : 1.35);
-            lines.push({ line, font, size, color, offset });
+            lines.push({ line, offset });
           });
           offset += size * 0.21;
         });
-        return { logoWidth, logoHeight, lines, height: offset };
+        return { logoWidth, logoHeight, size, lines, height: offset };
       };
 
       /* Very long names or addresses shrink instead of running into the image. */
@@ -894,13 +892,13 @@
         width: title.logoWidth,
         height: title.logoHeight,
       });
-      title.lines.forEach(({ line, font, size, color, offset }) => {
+      title.lines.forEach(({ line, offset }) => {
         coverPage.drawText(line, {
-          x: (coverPageWidth - font.widthOfTextAtSize(line, size)) / 2,
+          x: (coverPageWidth - regular.widthOfTextAtSize(line, title.size)) / 2,
           y: titleTop - offset,
-          size,
-          font,
-          color,
+          size: title.size,
+          font: regular,
+          color: colors.ink,
         });
       });
 
