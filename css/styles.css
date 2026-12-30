@@ -167,6 +167,8 @@ input:focus, textarea:focus, button:focus {
 
 .grid.two { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 
+.grid.stacked { grid-template-columns: 1fr; }
+
 .grid.signer {
   grid-template-columns: minmax(7rem, 3fr) 7fr;
   align-items: end;
@@ -192,14 +194,6 @@ input:focus, textarea:focus, button:focus {
   border-top: 1px solid var(--line);
   padding-top: 0.7rem;
   margin-top: 0.7rem;
-}
-
-.item-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.4rem 1rem;
-  align-items: center;
 }
 
 .item-title { margin: 0; }

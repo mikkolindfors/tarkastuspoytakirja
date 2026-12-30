@@ -182,12 +182,12 @@
           <div class="checks"><label class="check"><input type="checkbox" name="aisti_n_kunnossa" value="kyllä"><span>Kunnossa</span></label><label class="check"><input type="checkbox" name="aisti_n_ei" value="kyllä"><span>Ei sisälly</span></label></div>
         </div>
         <h3>Kohdetta koskevat erikoistilat:</h3>
-        <div class="grid">
-          <label class="field"><span>Lääkintatila</span><input id="erikois_laakinta" name="erikois_laakinta" type="text" ></label>
+        <div class="grid stacked">
+          <label class="field"><span>Lääkintätila</span><input id="erikois_laakinta" name="erikois_laakinta" type="text" ></label>
           <label class="field"><span>Liite</span><input id="erikois_laakinta_liite" name="erikois_laakinta_liite" type="text" ></label>
           <label class="field"><span>Räjähdysvaarallinen tila</span><input id="erikois_rajahdys" name="erikois_rajahdys" type="text" ></label>
           <label class="field"><span>Liite</span><input id="erikois_rajahdys_liite" name="erikois_rajahdys_liite" type="text" ></label>
-          <label class="field"><span></span><input id="erikois_muu" name="erikois_muu" type="text" aria-label="Muu erikoistila"></label>
+          <label class="field"><span>Muu</span><input id="erikois_muu" name="erikois_muu" type="text" ></label>
           <label class="field"><span>Liite</span><input id="erikois_muu_liite" name="erikois_muu_liite" type="text" ></label>
         </div>
       </div>
@@ -195,7 +195,7 @@
 
     <section class="card" data-section="Keskuksen nimi ja tunnus">
       <h2>Keskuksen nimi ja tunnus</h2>
-      <label class="field"><span>Keskuksen nimi ja tunnus</span><textarea id="keskus_nimi" name="keskus_nimi" rows="3" ></textarea></label>
+      <div class="field"><textarea id="keskus_nimi" name="keskus_nimi" rows="3" aria-label="Keskuksen nimi ja tunnus"></textarea></div>
     </section>
 
     <section class="card" data-section="2. Suojajohtimien jatkuvuus">
