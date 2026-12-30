@@ -419,6 +419,13 @@
     };
   }
 
+  function choiceBlock(boxes) {
+    return {
+      type: "choice",
+      items: boxes.map((box) => ({ text: cleanLabel(fieldLabel(box)), checked: box.checked })),
+    };
+  }
+
   function fieldBlock(label, value, indent) {
     return { type: "field", label: cleanLabel(label), value, indent: indent || 0 };
   }
@@ -480,6 +487,11 @@
         Array.from(node.children).forEach(walk);
         item = null;
         heading = null;
+        return;
+      }
+      if (node.matches(".item-head .checks")) {
+        const filled = Array.from(node.closest(".item").querySelectorAll("input, textarea")).some(fieldValue);
+        if (filled) push(choiceBlock(Array.from(node.querySelectorAll("input"))));
         return;
       }
       if (node.matches("h3")) {
@@ -1073,6 +1085,7 @@
       if (block.type === "heading") {
         return 5 + wrapText(block.text, bold, bodySize, blockWidth(block)).length * lineHeight(bodySize) + 1;
       }
+      if (block.type === "choice") return lineHeight(bodySize) + 1;
       if (block.type === "check") {
         return wrapText(block.text, textFont(block), bodySize, blockWidth(block) - checkGutter).length * lineHeight(bodySize) + 1;
       }
@@ -1256,12 +1269,24 @@
         if (block.type === "heading") {
           const next = blocks[blockIndex + 1];
           let nextLine = next && next.type !== "table" ? lineHeight(bodySize) : 0;
-          if (next && next.type === "pair") nextLine = blockHeight(next) + 1;
+          if (next && (next.type === "pair" || next.type === "choice")) nextLine = blockHeight(next) + 1;
           if (blockIndex > 0) y -= 5;
           const lines = wrapText(block.text, bold, bodySize, blockWidth(block));
           ensureBlock(lines.length * lineHeight(bodySize) + nextLine);
           drawLines(lines, blockX(block), bold, bodySize, colors.ink);
           y -= 1;
+          return;
+        }
+
+        if (block.type === "choice") {
+          ensureBlock(blockHeight(block));
+          let x = blockX(block);
+          block.items.forEach(({ text, checked }) => {
+            drawCheckbox(x, y - bodySize, checked);
+            page.drawText(text, { x: x + checkGutter, y: y - bodySize, size: bodySize, font: regular, color: colors.ink });
+            x += checkGutter + regular.widthOfTextAtSize(text, bodySize) + 24;
+          });
+          y -= blockHeight(block);
           return;
         }
 
