@@ -167,6 +167,11 @@ input:focus, textarea:focus, button:focus {
 
 .grid.two { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 
+.grid.signer {
+  grid-template-columns: minmax(7rem, 3fr) 7fr;
+  align-items: end;
+}
+
 .checks {
   display: flex;
   flex-wrap: wrap;
@@ -238,6 +243,7 @@ td input {
 }
 
 .date-row input { width: 4.2rem; }
+#standardi_vuosi { width: 5.2rem; }
 
 .hint { color: var(--muted); font-weight: 500; }
 

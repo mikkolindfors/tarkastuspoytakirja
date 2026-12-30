@@ -1,7 +1,7 @@
 /* Storage and transport for a whole-form snapshot. A snapshot is a plain object
    whose binary parts (images, signature, PDF attachments) are Uint8Arrays. */
 window.ProtocolSnapshot = (() => {
-  const VERSION = 1;
+  const VERSION = 2;
 
   const DB_NAME = "tarkastuspoytakirja";
   const STORE = "lomake";

@@ -602,33 +602,58 @@
     return blocks;
   }
 
+  /* Accepts "2022", "22", "/2022" and "SFS 600/2022"; returns "" for anything else. */
+  function standardYear(value) {
+    const match = /^(?:(?:SFS\s*)?600)?\s*[/:]?\s*((?:19|20)\d{2}|\d{2})$/i.exec(String(value).trim());
+    if (!match) return "";
+    return match[1].length === 2 ? `20${match[1]}` : match[1];
+  }
+
+  /* Before version 2 section 10 had two free-text fields. The first year found
+     becomes the year field; anything else moves to "muuta, mitä?". */
+  function migrateFields(fields) {
+    if (Object.prototype.hasOwnProperty.call(fields, "standardi_vuosi")) return fields;
+    const others = [];
+    let year = "";
+    [fields.standardi_1, fields.standardi_2].forEach((raw) => {
+      const value = String(raw == null ? "" : raw).trim();
+      if (!value) return;
+      const found = standardYear(value);
+      if (found && !year) year = found;
+      else if (!found) others.push(value);
+      else if (found !== year) others.push(`SFS 600/${found}`);
+    });
+    return {
+      ...fields,
+      standardi_vuosi: year,
+      standardi_muuta: [fields.standardi_muuta, ...others].filter(Boolean).join("\n"),
+    };
+  }
+
   function collectStandards() {
     const blocks = [];
-    const first = namedValue("standardi_1");
-    const second = namedValue("standardi_2");
+    const typedYear = namedValue("standardi_vuosi");
+    const year = standardYear(typedYear) || typedYear;
     const extra = namedValue("standardi_muuta");
-    const confirmed = namedValue("standardi_todettu");
-    if (first || second || extra || confirmed) {
-      let sentence = "Toteutuksessa on käytetty standardikäsikirjaa SFS 600/20";
-      if (first && second) sentence += `: ${first} ja ${second}`;
-      else if (first || second) sentence += `: ${first || second}`;
-      blocks.push(textBlock(sentence));
+    if (year || extra || namedValue("standardi_todettu")) {
+      blocks.push(textBlock(`Toteutuksessa on käytetty standardikäsikirjaa SFS 600${year ? `/${year}` : ""}`));
     }
     if (extra) blocks.push(fieldBlock("muuta, mitä?", extra));
     pushCheck(blocks, "standardi_todettu");
     return blocks;
   }
 
-  /* The form has two identical columns (Päiväys + Allekirjoitus) for up to two
-     inspectors; print them per inspector so the dates are not ambiguous. */
+  /* Dates are prefilled, so only the signature field tells whether an inspector
+     exists. Numbering follows the printed order, not the form column. */
   function collectInspectors() {
     const blocks = [];
-    [1, 2].forEach((n) => {
-      const group = [];
-      pushField(group, `tekija${n}_pvm`, 1);
-      pushField(group, `tekija${n}_nimi`, 1);
-      if (!group.length) return;
-      blocks.push(headingBlock(`Tarkastuksen tekijä ${n}`), ...group);
+    [1, 2].filter((n) => namedValue(`tekija${n}_nimi`)).forEach((n, index) => {
+      const fields = [`tekija${n}_pvm`, `tekija${n}_nimi`];
+      blocks.push(headingBlock(`Tekijä ${index + 1}`), {
+        type: "pair",
+        indent: 1,
+        items: fields.map((name) => ({ label: labelOf(name), value: namedValue(name) })),
+      });
     });
     pushField(blocks, "mittalaitteet");
     return blocks;
@@ -676,9 +701,14 @@
     group(leads[3], "luovutus_piirustukset", drawings);
 
     pushField(blocks, "luovutus_lisatietoja");
-    pushField(blocks, "luovutus_pvm");
+    /* The date is prefilled, so on its own it does not make a handover entry. */
+    if (blocks.length || namedValue("luovutus_nimi")) pushField(blocks, "luovutus_pvm");
     pushField(blocks, "luovutus_nimi");
     return blocks;
+  }
+
+  function collectAcknowledgement(section) {
+    return namedValue("tilaaja_nimi") ? collectGeneric(section) : [];
   }
 
   function collectSectionContent(section) {
@@ -689,6 +719,7 @@
     if (title.startsWith("10. ")) return collectStandards();
     if (title.startsWith("12. ")) return collectInspectors();
     if (title.startsWith("13. ")) return collectHandover(section);
+    if (title.startsWith("14. ")) return collectAcknowledgement(section);
     return collectGeneric(section);
   }
 
@@ -774,6 +805,7 @@
     const formCode = "ST 51.21.05";
     const protocolNumber = (form.elements.poytakirjan_nro.value || "").trim();
     const siteName = (form.elements.kohteen_nimi.value || "").trim();
+    const siteAddress = (form.elements.kohteen_osoite.value || "").trim();
 
     const colors = {
       ink: rgb(0.11, 0.13, 0.16),
@@ -814,65 +846,85 @@
     let page = null;
     let y = contentTop;
 
+    /* Page split: top third for the logo and texts, the next half for the cover
+       image, the last sixth for the customer logo. */
     if (cover || customerLogo) {
       const coverPage = pdf.addPage(pageSize);
+      const [coverPageWidth, coverPageHeight] = pageSize;
       const coverMargin = 36;
-      const coverLogoWidth = 220;
-      const coverLogoHeight = coverLogoWidth * (logo.height / logo.width);
-      let coverY = pageSize[1] - coverMargin;
-      coverPage.drawImage(logo, {
-        x: coverMargin,
-        y: coverY - coverLogoHeight,
-        width: coverLogoWidth,
-        height: coverLogoHeight,
-      });
-      coverY -= coverLogoHeight + 14;
-      coverPage.drawText(companyName, {
-        x: coverMargin,
-        y: coverY - 16,
-        size: 16,
-        font: bold,
-        color: colors.accent,
-      });
-      coverY -= 28;
-      if (siteName) {
-        wrapText(siteName, regular, 13, pageSize[0] - coverMargin * 2).forEach((line) => {
-          coverPage.drawText(line, {
-            x: coverMargin,
-            y: coverY - 13,
-            size: 13,
-            font: regular,
-            color: colors.ink,
+      const imageTop = coverPageHeight * (2 / 3);
+      const imageBottom = coverPageHeight / 6;
+      const titleArea = coverPageHeight - imageTop;
+
+      const coverTexts = [
+        { text: companyName, font: bold, size: 16, gap: 18, color: colors.accent },
+        { text: siteName, font: regular, size: 14, gap: 12, color: colors.ink },
+        { text: siteAddress, font: regular, size: 14, gap: 7, color: colors.ink },
+      ].filter((entry) => entry.text);
+
+      const titleLayout = (scale) => {
+        const logoWidth = 300 * scale;
+        const logoHeight = logoWidth * (logo.height / logo.width);
+        const lines = [];
+        let offset = logoHeight;
+        coverTexts.forEach(({ text, font, size: fullSize, gap, color }) => {
+          const size = fullSize * scale;
+          offset += gap * scale;
+          wrapText(text, font, size, coverPageWidth - coverMargin * 2).forEach((line, index) => {
+            offset += size * (index === 0 ? 0.73 : 1.35);
+            lines.push({ line, font, size, color, offset });
           });
-          coverY -= 18;
+          offset += size * 0.21;
         });
-        coverY -= 8;
+        return { logoWidth, logoHeight, lines, height: offset };
+      };
+
+      /* Very long names or addresses shrink instead of running into the image. */
+      let scale = 1;
+      let title = titleLayout(scale);
+      while (title.height > titleArea - coverMargin * 2 && scale > 0.3) {
+        scale -= 0.05;
+        title = titleLayout(scale);
       }
-      const customerReserve = customerLogo ? 92 : 0;
+
+      const titleTop = coverPageHeight - (titleArea - title.height) / 2;
+      coverPage.drawImage(logo, {
+        x: (coverPageWidth - title.logoWidth) / 2,
+        y: titleTop - title.logoHeight,
+        width: title.logoWidth,
+        height: title.logoHeight,
+      });
+      title.lines.forEach(({ line, font, size, color, offset }) => {
+        coverPage.drawText(line, {
+          x: (coverPageWidth - font.widthOfTextAtSize(line, size)) / 2,
+          y: titleTop - offset,
+          size,
+          font,
+          color,
+        });
+      });
+
       if (cover) {
         const coverPng = await pdf.embedPng(await pngBytesFromSrc(cover.dataUrl));
-        const maxCoverWidth = pageSize[0] - coverMargin * 2;
-        const maxCoverHeight = coverY - coverMargin - customerReserve;
-        const coverScale = Math.min(maxCoverWidth / coverPng.width, maxCoverHeight / coverPng.height);
+        /* No side margins: a 4:3 landscape photo fills the band only at full page width. */
+        const coverScale = Math.min((imageTop - imageBottom) / coverPng.height, coverPageWidth / coverPng.width);
         const coverWidth = coverPng.width * coverScale;
         const coverHeight = coverPng.height * coverScale;
         coverPage.drawImage(coverPng, {
-          x: (pageSize[0] - coverWidth) / 2,
-          y: coverMargin + customerReserve + Math.max(0, (maxCoverHeight - coverHeight) / 2),
+          x: (coverPageWidth - coverWidth) / 2,
+          y: (imageTop + imageBottom - coverHeight) / 2,
           width: coverWidth,
           height: coverHeight,
         });
       }
       if (customerLogo) {
         const customerPng = await pdf.embedPng(await pngBytesFromSrc(customerLogo.dataUrl));
-        const maxCustomerWidth = 150;
-        const maxCustomerHeight = 72;
-        const customerScale = Math.min(maxCustomerWidth / customerPng.width, maxCustomerHeight / customerPng.height, 1);
+        const customerScale = Math.min(150 / customerPng.width, 72 / customerPng.height, 1);
         const customerWidth = customerPng.width * customerScale;
         const customerHeight = customerPng.height * customerScale;
         coverPage.drawImage(customerPng, {
-          x: pageSize[0] - coverMargin - customerWidth,
-          y: coverMargin,
+          x: coverPageWidth - coverMargin - customerWidth,
+          y: (imageBottom - customerHeight) / 2,
           width: customerWidth,
           height: customerHeight,
         });
@@ -975,6 +1027,20 @@
       return { labelWidth, labelLines, valueLines, count: Math.max(labelLines.length, valueLines.length) };
     }
 
+    function pairLayout(block) {
+      const gap = 16;
+      const width = blockWidth(block) - gap;
+      const widths = [width * 0.3, width * 0.7];
+      const columns = block.items.map((item, index) => ({
+        x: blockX(block) + (index ? widths[0] + gap : 0),
+        labelLines: wrapText(item.label, regular, labelSize, widths[index]),
+        valueLines: wrapText(item.value, regular, bodySize, widths[index]),
+      }));
+      const labelHeight = Math.max(...columns.map((column) => column.labelLines.length)) * lineHeight(labelSize);
+      const valueHeight = Math.max(...columns.map((column) => column.valueLines.length)) * lineHeight(bodySize);
+      return { columns, labelHeight, total: labelHeight + valueHeight + 3 };
+    }
+
     function tableLayout(block) {
       const size = 8;
       const padX = 4;
@@ -1004,6 +1070,7 @@
         return captionHeight + block.height + 8;
       }
       if (block.type === "table") return tableLayout(block).total;
+      if (block.type === "pair") return pairLayout(block).total;
       if (block.type === "field") return fieldLayout(block).count * lineHeight(bodySize) + 2;
       if (block.type === "heading") {
         return 5 + wrapText(block.text, bold, bodySize, blockWidth(block)).length * lineHeight(bodySize) + 1;
@@ -1190,7 +1257,8 @@
 
         if (block.type === "heading") {
           const next = blocks[blockIndex + 1];
-          const nextLine = next && next.type !== "table" ? lineHeight(bodySize) : 0;
+          let nextLine = next && next.type !== "table" ? lineHeight(bodySize) : 0;
+          if (next && next.type === "pair") nextLine = blockHeight(next) + 1;
           if (blockIndex > 0) y -= 5;
           const lines = wrapText(block.text, bold, bodySize, blockWidth(block));
           ensureBlock(lines.length * lineHeight(bodySize) + nextLine);
@@ -1210,6 +1278,21 @@
             y -= lineHeight(bodySize);
           });
           y -= 1;
+          return;
+        }
+
+        if (block.type === "pair") {
+          const layout = pairLayout(block);
+          ensureBlock(layout.total);
+          layout.columns.forEach(({ x, labelLines, valueLines }) => {
+            labelLines.forEach((line, index) => {
+              page.drawText(line, { x, y: y - labelSize - index * lineHeight(labelSize), size: labelSize, font: regular, color: colors.muted });
+            });
+            valueLines.forEach((line, index) => {
+              page.drawText(line, { x, y: y - layout.labelHeight - bodySize - index * lineHeight(bodySize), size: bodySize, font: regular, color: colors.ink });
+            });
+          });
+          y -= layout.total;
           return;
         }
 
@@ -1382,7 +1465,7 @@
      cannot leave the form half replaced. */
   async function applySnapshot(snapshot, options) {
     const keepBasicInfo = Boolean(options && options.keepBasicInfo);
-    const fields = snapshot.fields || {};
+    const fields = migrateFields(snapshot.fields || {});
     const nextCover = snapshot.cover ? await restoredImage(snapshot.cover) : null;
     const nextLogo = snapshot.customerLogo ? await restoredImage(snapshot.customerLogo) : null;
     const nextImages = await Promise.all((snapshot.images || []).map(async (image) => ({
