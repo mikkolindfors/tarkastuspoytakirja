@@ -14,7 +14,7 @@ python3 -m http.server 8000
 
 Kansilehti tulostuu, kun lomakkeelle on lisätty kansikuva tai asiakkaan logo.
 
-- Ylin kolmannes: yrityksen logo ja nimi sekä kohteen nimi ja osoite Perustiedoista, keskitettynä vaaka- ja pystysuunnassa.
+- Ylin kolmannes: yrityksen logo sekä kohteen nimi ja osoite Perustiedoista, keskitettynä vaaka- ja pystysuunnassa.
 - Seuraava puolikas: kansikuva koko alueen korkuisena ja keskitettynä. Kuvaa ei rajata. Jos kuva olisi sivua leveämpi, se sovitetaan sivun leveyteen ja jää aluetta matalammaksi.
 - Alin kuudesosa: asiakkaan logo pienenä oikeassa reunassa, pystysuunnassa keskitettynä. Ilman logoa alue jää tyhjäksi.
 
@@ -22,7 +22,7 @@ Kansilehti tulostuu, kun lomakkeelle on lisätty kansikuva tai asiakkaan logo.
 
 - **Kohta 10:** lomake kysyy vain vuoden, ja PDF:ään tulostuu esimerkiksi "SFS 600/2022". Kaksinumeroinen vuosi täydennetään: 22 tulostuu muodossa 2022.
 - **Kohta 12:** tekijä tulostuu vain, jos kenttä "Allekirjoitus ja nimen selvennys" on täytetty. Pelkkä päiväys ei riitä. Jos vain toinen tekijä on täytetty, hän tulostuu otsikolla Tekijä 1.
-- **Kohdat 13 ja 14:** kohta jää pois PDF:stä, jos siinä on täytetty vain Päiväys.
+- **Kohdat 13 ja 14:** kohta jää pois PDF:stä, jos siinä on täytetty vain Päiväys. Kun kohta 14 tulostuu, sen alussa on lause "Olen vastaanottanut kohdassa 13, Luovutusmerkintä, ilmoitetut suoritukset."
 
 ## Tallenna ja automaattinen palautus
 
